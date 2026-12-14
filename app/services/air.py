@@ -35,8 +35,15 @@ def now_index(hourly: dict, now: datetime | None = None) -> int:
     return times.index(stamp) if stamp in times else 0
 
 
-def current(hourly: dict, now: datetime | None = None) -> dict:
-    return summarize(hourly, [now_index(hourly, now)])
+def current(hourly: dict, now: datetime | None = None, max_back: int = 12) -> dict:
+    """Valores de la hora actual; si la fuente aún no los publica, los de la última hora con dato (`as_of` = esa hora)."""
+    i = now_index(hourly, now)
+    for j in range(i, max(i - max_back, -1), -1):
+        if hourly["eaqi"][j] is not None:
+            out = summarize(hourly, [j])
+            out["as_of"] = hourly["time"][j] if j != i else None
+            return out
+    return {**summarize(hourly, [i]), "as_of": None}
 
 
 def days(hourly: dict) -> dict[date, list[int]]:

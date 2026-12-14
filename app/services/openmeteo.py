@@ -41,6 +41,20 @@ HOURLY = {
 
 _last_attempt = 0.0
 
+# Si la fuente aún no tiene datos de una hora a veces devuelve 0.0 en lugar de null. Aire real con los cinco
+# valores exactamente a cero no existe: esas horas son «sin dato», no «aire excelente».
+GAUGES = ("eaqi", "pm10", "pm2_5", "no2", "o3")
+
+
+def mask_empty_hours(series: dict) -> dict:
+    n = len(series["time"])
+    for i in range(n):
+        if all(series.get(k) and series[k][i] == 0 for k in GAUGES):
+            for k in series:
+                if k != "time" and series[k]:
+                    series[k][i] = None
+    return series
+
 
 def fetch_remote(districts, client=None, past_days: int = 1, forecast_days: int = 5) -> dict:
     """Devuelve {slug: {'time': [...], 'eaqi': [...], ...}} (por defecto ayer + 5 días de previsión)."""
@@ -62,7 +76,7 @@ def fetch_remote(districts, client=None, past_days: int = 1, forecast_days: int 
     out = {}
     for d, loc in zip(districts, data):
         h = loc["hourly"]
-        out[d.slug] = {"time": h["time"], **{internal: h.get(api) for api, internal in HOURLY.items()}}
+        out[d.slug] = mask_empty_hours({"time": h["time"], **{internal: h.get(api) for api, internal in HOURLY.items()}})
     return out
 
 

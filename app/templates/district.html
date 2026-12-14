@@ -23,6 +23,7 @@
   <div>
     <h1>{{ d.name }}</h1>
     <p class="lvl">Calidad del aire: {{ aqi.label|lower }}<span class="sr-only"> (EAQI {{ cur.eaqi }})</span></p>
+    {% if cur.as_of %}<p class="muted small" style="margin-top:8px">Último dato disponible: {{ cur.as_of[-5:] }} (la fuente aún no publica las horas siguientes).</p>{% endif %}
     {% if dominant %}<p class="muted" style="margin-top:8px">Contaminante dominante: <strong>{{ dominant }}</strong></p>{% endif %}
     {% for a in advice %}<p class="advice">{{ a }}</p>{% endfor %}
     {{ fav_button() }}
