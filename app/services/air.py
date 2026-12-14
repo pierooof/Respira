@@ -35,7 +35,7 @@ def now_index(hourly: dict, now: datetime | None = None) -> int:
     return times.index(stamp) if stamp in times else 0
 
 
-def current(hourly: dict, now: datetime | None = None, max_back: int = 12) -> dict:
+def current(hourly: dict, now: datetime | None = None, max_back: int = 24) -> dict:
     """Valores de la hora actual; si la fuente aún no los publica, los de la última hora con dato (`as_of` = esa hora)."""
     i = now_index(hourly, now)
     for j in range(i, max(i - max_back, -1), -1):

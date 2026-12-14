@@ -34,6 +34,12 @@ def data_freshness():
     return {"stale_minutes": age if age is not None and age >= STALE_MINUTES else None}
 
 
+@bp.app_template_filter("as_of")
+def as_of_label(stamp: str) -> str:
+    """'2026-12-14T00:00' → '00:00 del 14/12'."""
+    return f"{stamp[-5:]} del {stamp[8:10]}/{stamp[5:7]}"
+
+
 def cacheable(resp, seconds: int):
     """Respuestas públicas, iguales para todos: que las guarden el navegador y Cloudflare."""
     resp.cache_control.public = True
@@ -99,7 +105,8 @@ def index():
     city = round(sum(known) / len(known)) if known else None
     g.air = aqi_info(city)
     ranking = sorted(items, key=lambda it: -1 if it["eaqi"] is None else it["eaqi"], reverse=True)
-    return render_template("index.html", tiles=items, ranking=ranking, city=city, available=available,
+    as_of = next((it["cur"]["as_of"] for it in items if it["cur"] and it["cur"].get("as_of")), None)
+    return render_template("index.html", as_of=as_of, tiles=items, ranking=ranking, city=city, available=available,
                            n_rows=max((it["y"] for it in items), default=0) + 1, cols=hexmap.COLS,
                            advice=advice.advice(g.air["idx"], None), scale_colors=levels.AQI_COLORS)
 

@@ -6,6 +6,7 @@
   <div>
     <p class="kicker">València · EAQI medio de los 19 barrios</p>
     <h1><span class="bignum">{{ city if city is not none else '—' }}</span><span class="lvl">{{ air.label }}</span><span class="sr-only">: calidad del aire en Valencia ahora mismo</span></h1>
+    {% if as_of %}<p class="muted small" style="margin-top:10px">Último dato disponible: {{ as_of|as_of }}; la fuente aún no publica las horas siguientes.</p>{% endif %}
     <p class="lead">{% if advice %}{{ advice[0] }}{% else %}Los datos no están disponibles ahora mismo. Vuelve a intentarlo en unos minutos.{% endif %}</p>
   </div>
   <div class="hexmap">

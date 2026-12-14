@@ -250,3 +250,15 @@ def test_district_page_hides_zero_pollen_and_labels_levels(client, primed):
 def test_first_fetch_is_not_throttled_on_a_freshly_booted_host(app, monkeypatch):
     monkeypatch.setattr(openmeteo.time, "monotonic", lambda: 5.0)  # 5 s de uptime, como un contenedor recién creado
     assert openmeteo.get_forecast(3600, force=True) is not None
+
+
+def test_pages_say_when_they_show_the_last_available_hour(client, app, monkeypatch):
+    from app.models import ApiCache
+    from app.services import air
+    h = make_hourly(eaqi=[41.0] * 24 + [None] * 24)  # 2026-10-18: solo el primer día tiene dato
+    db.session.merge(ApiCache(key=openmeteo.CACHE_KEY, fetched_at=utcnow(), payload={d.slug: h for d in District.query.all()}))
+    db.session.commit()
+    monkeypatch.setattr(air, "now_index", lambda hourly, now=None: 30)  # «ahora» cae en una hora sin dato
+    for url in ("/", "/barrio/ciutat-vella"):
+        page = client.get(url).get_data(as_text=True)
+        assert "Último dato disponible: 23:00 del 18/10" in page
