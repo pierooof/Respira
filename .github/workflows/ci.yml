@@ -37,9 +37,12 @@ jobs:
           flask db upgrade
           flask db check
       - name: Tests (MySQL)
-        run: pytest -q
+        run: |
+          # el usuario «respira» solo tiene permisos sobre su base; los tests usan otra, creada con root
+          mysql -h127.0.0.1 -uroot -proot -e "CREATE DATABASE respira_test CHARACTER SET utf8mb4"
+          pytest -q
         env:
-          TEST_DATABASE_URL: mysql+pymysql://respira:respira@127.0.0.1:3306/respira_test?charset=utf8mb4
+          TEST_DATABASE_URL: mysql+pymysql://root:root@127.0.0.1:3306/respira_test?charset=utf8mb4
       - name: Vulnerabilidades conocidas en dependencias
         run: pip-audit -r requirements.txt
         continue-on-error: true  # informativo: no bloquear un PR por un aviso ajeno al cambio
