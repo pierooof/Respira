@@ -15,14 +15,19 @@
     root.style.setProperty("--vy", y + "px");
   });
 
-  const cap = document.getElementById("hexcap");
-  if (cap) {
-    const base = cap.innerHTML;
-    const show = (a) => { cap.innerHTML = ""; const s = document.createElement("strong"); s.textContent = a.dataset.name;
-      cap.append(s, " · " + a.dataset.label + " (" + a.textContent.trim() + ")"); };
-    document.querySelectorAll(".hex a").forEach((a) => {
+  // Mapa de distritos: rótulo y contorno resaltado (un <path> aparte, siempre encima, para no reordenar el DOM)
+  const map = document.querySelector(".dmap");
+  if (map) {
+    const cap = document.getElementById("hexcap"), hl = map.querySelector(".dhl"), base = cap.innerHTML;
+    const show = (a) => {
+      cap.innerHTML = ""; const s = document.createElement("strong"); s.textContent = a.dataset.name;
+      cap.append(s, " · " + a.dataset.label + " (" + a.dataset.value + ")");
+      hl.setAttribute("d", a.dataset.d); map.classList.add("on");
+    };
+    const hide = () => { cap.innerHTML = base; map.classList.remove("on"); };
+    map.querySelectorAll("a.dist").forEach((a) => {
       ["mouseenter", "focus"].forEach((t) => a.addEventListener(t, () => show(a)));
-      ["mouseleave", "blur"].forEach((t) => a.addEventListener(t, () => (cap.innerHTML = base)));
+      ["mouseleave", "blur"].forEach((t) => a.addEventListener(t, hide));
     });
   }
 })();

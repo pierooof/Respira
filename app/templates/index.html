@@ -9,16 +9,19 @@
     {% if as_of %}<p class="muted small" style="margin-top:10px">Último dato disponible: {{ as_of|as_of }}; la fuente aún no publica las horas siguientes.</p>{% endif %}
     <p class="lead">{% if advice %}{{ advice[0] }}{% else %}Los datos no están disponibles ahora mismo. Vuelve a intentarlo en unos minutos.{% endif %}</p>
   </div>
-  <div class="hexmap">
-    <ul class="hexgrid" style="--cols: {{ cols }}; --rows: {{ n_rows }}" aria-label="Los 19 barrios de Valencia">
-      {% for t in tiles %}
-      <li class="hex" style="--x: {{ t.x }}; --y: {{ t.y }}; --i: {{ t.i }}; --c: {{ t.aqi.color }}; --on: {{ t.aqi.on }}">
-        <a href="{{ url_for('main.district', slug=t.d.slug) }}" data-name="{{ t.d.name }}" data-label="{{ t.aqi.label }}"
-           aria-label="{{ t.d.name }}: {{ t.aqi.label }}, EAQI {{ t.eaqi if t.eaqi is not none else 'sin dato' }}">{{ t.eaqi if t.eaqi is not none else '—' }}</a>
-      </li>
+  <div class="dmap">
+    <svg viewBox="{{ view_box|join(' ') }}" role="group" aria-label="Mapa de los 19 distritos de Valencia">
+      {% for t in shapes %}
+      <a href="{{ url_for('main.district', slug=t.d.slug) }}" style="--c: {{ t.aqi.color }}; --on: {{ t.aqi.on }}; --i: {{ t.i }}" class="dist"
+         data-name="{{ t.d.name }}" data-label="{{ t.aqi.label }}" data-value="{{ t.eaqi if t.eaqi is not none else '—' }}" data-d="{{ t.shape.d }}"
+         aria-label="{{ t.d.name }}: {{ t.aqi.label }}, EAQI {{ t.eaqi if t.eaqi is not none else 'sin dato' }}">
+        <path d="{{ t.shape.d }}"/>
+        <text x="{{ t.shape.x }}" y="{{ t.shape.y }}" class="dnum" aria-hidden="true">{{ t.eaqi if t.eaqi is not none else '—' }}</text>
+      </a>
       {% endfor %}
-    </ul>
-    <p class="hexcap" id="hexcap">Cada hexágono es un barrio, colocado según su situación en la ciudad.</p>
+      <path class="dhl" d="" aria-hidden="true"/>
+    </svg>
+    <p class="hexcap" id="hexcap">Pasa el ratón o enfoca un distrito para ver su valor; pulsa para abrir su ficha.</p>
     <div class="scale" aria-hidden="true">{% for c in scale_colors %}<i style="--c: {{ c }}"></i>{% endfor %}</div>
     <div class="scale-ends" aria-hidden="true"><span>Buena</span><span>Extremadamente mala</span></div>
   </div>
