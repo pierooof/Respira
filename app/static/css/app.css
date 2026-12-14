@@ -77,18 +77,14 @@ button.link { background: none; border: 0; color: inherit; font: inherit; cursor
 .lead { font-size: clamp(1.1rem, 1.6vw, 1.35rem); line-height: 1.4; max-width: 34ch; margin-top: 18px; }
 .dmap { container-type: inline-size; }
 .dmap svg { display: block; width: 100%; height: auto; max-height: min(80vh, 780px); overflow: hidden;
-  -webkit-mask-image: linear-gradient(#0000, #000 7%, #000 89%, #0000); mask-image: linear-gradient(#0000, #000 7%, #000 89%, #0000);
-  transform-origin: 45% 55%; animation: breathe-tile var(--breath, 5s) ease-in-out infinite; }
+  -webkit-mask-image: linear-gradient(#0000, #000 7%, #000 89%, #0000); mask-image: linear-gradient(#0000, #000 7%, #000 89%, #0000); }
 .dist { cursor: pointer; outline: none; }
-.dist path { fill: var(--c); stroke: var(--ground); stroke-width: 2px; stroke-linejoin: round; vector-effect: non-scaling-stroke;
-  transform-box: fill-box; transform-origin: center; animation: inhale .9s var(--ease) backwards, pulse calc(var(--breath, 5s) * 1.4) ease-in-out infinite;
-  animation-delay: calc(var(--i) * 45ms), calc(var(--i) * -380ms); transition: fill .3s; }
+.dist path { fill: var(--c); stroke: var(--ground); stroke-width: 2px; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .dist:focus-visible path { stroke: var(--ink); stroke-width: 3px; }
-.dnum { fill: var(--on); font: 800 27px/1 var(--font); font-stretch: 80%; letter-spacing: -.03em; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.dlabels { pointer-events: none; }
+.dlabels text { fill: var(--on); font-family: var(--font); font-weight: 800; font-stretch: 80%; letter-spacing: -.03em; text-anchor: middle; dominant-baseline: central; }
 .dhl { fill: none; stroke: var(--ink); stroke-width: 3px; stroke-linejoin: round; vector-effect: non-scaling-stroke; pointer-events: none; opacity: 0; transition: opacity .25s; }
 .dmap.on .dhl { opacity: 1; }
-@keyframes inhale { from { scale: .88; opacity: 0; } }
-@keyframes pulse { 0%, 100% { fill-opacity: 1; } 50% { fill-opacity: .9; } }
 @keyframes breathe-tile { 0%, 100% { transform: scale(1); } 50% { transform: scale(var(--amp, 1.04)); } }
 .hexcap { margin-top: 18px; min-height: 3.2em; color: var(--ink-2); }
 .hexcap strong { color: var(--ink); }

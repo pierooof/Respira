@@ -234,7 +234,7 @@ def test_robots_sitemap_and_404(client):
 def test_home_is_a_district_map_with_a_link_per_district_and_strict_csp(client, primed):
     r = client.get("/")
     html = r.get_data(as_text=True)
-    assert html.count('class="dist"') == 19 and html.count("<path d=") == 19 and 'href="/barrio/ciutat-vella"' in html
+    assert html.count('class="dist"') == 19 and html.count("<path d=") == 19 and html.count("<text ") == 19 and 'href="/barrio/ciutat-vella"' in html
     assert 'property="og:image"' in html and client.get("/static/og.png").mimetype == "image/png"
     assert "--air:" in html and 'rel="canonical"' in html and "Saltar al contenido" in html
     csp = r.headers["Content-Security-Policy"]

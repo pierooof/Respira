@@ -18,8 +18,8 @@ WIDTH = 1000.0
 # Encuadre (x, y, ancho, alto) en unidades del viewBox: el casco urbano. El municipio completo mide 1000x2370 por la Albufera
 # y las pedanías; recortado, los distritos exteriores se ven «continuar» más allá del borde (la web los difumina con una máscara).
 CROP = (0, 240, 860, 990)
-# Rótulo de distritos cuyo mejor punto cae fuera del encuadre
-LABELS = {"pobles-del-sud": (330, 1108)}
+# Rótulo de distritos cuyo mejor punto cae fuera del encuadre (Pobles del Sud: su centro está en la Albufera)
+LABELS = {"pobles-del-sud": (420, 1115)}
 
 
 def simplify(pts, tol):
@@ -48,25 +48,54 @@ def area(ring):
     return sum(ring[i][0] * ring[(i + 1) % len(ring)][1] - ring[(i + 1) % len(ring)][0] * ring[i][1] for i in range(len(ring))) / 2
 
 
-def label_point(ring):
-    """Punto interior lo más alejado posible de los bordes (aprox. del polo de inaccesibilidad)."""
+def seg_dist(px, py, a, b):
+    (x1, y1), (x2, y2) = a, b
+    dx, dy = x2 - x1, y2 - y1
+    t = max(0.0, min(1.0, ((px - x1) * dx + (py - y1) * dy) / ((dx * dx + dy * dy) or 1e-12)))
+    return math.hypot(px - (x1 + t * dx), py - (y1 + t * dy))
+
+
+def signed_dist(x, y, ring):
+    """Distancia al borde: positiva dentro del anillo, negativa fuera."""
+    inside, best = False, float("inf")
+    for k in range(len(ring)):
+        a, b = ring[k], ring[(k + 1) % len(ring)]
+        if (a[1] > y) != (b[1] > y) and x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]:
+            inside = not inside
+        best = min(best, seg_dist(x, y, a, b))
+    return best if inside else -best
+
+
+def label_point(ring, precision=0.5):
+    """Polo de inaccesibilidad (algoritmo polylabel): el punto interior más alejado de todos los bordes. Devuelve (x, y, radio)."""
+    import heapq
     xs, ys = [p[0] for p in ring], [p[1] for p in ring]
-    best, bd = (sum(xs) / len(xs), sum(ys) / len(ys)), -1.0
-    n = 48
-    for i in range(1, n):
-        for j in range(1, n):
-            x, y = min(xs) + (max(xs) - min(xs)) * i / n, min(ys) + (max(ys) - min(ys)) * j / n
-            inside = False
-            for k in range(len(ring)):
-                (a, b), (c, d) = ring[k], ring[(k + 1) % len(ring)]
-                if (b > y) != (d > y) and x < (c - a) * (y - b) / (d - b) + a:
-                    inside = not inside
-            if not inside:
-                continue
-            dist = min(math.hypot(x - ring[k][0], y - ring[k][1]) for k in range(len(ring)))
-            if dist > bd:
-                best, bd = (x, y), dist
-    return best
+    minx, miny = min(xs), min(ys)
+    size = min(max(xs) - minx, max(ys) - miny)
+    h = size / 2
+    heap, n = [], 0
+
+    def cell(x, y, h):
+        d = signed_dist(x, y, ring)
+        return (-(d + h * math.sqrt(2)), n, x, y, h, d)
+
+    for x in [minx + h * (1 + 2 * i) for i in range(int((max(xs) - minx) / size) + 1)]:
+        for y in [miny + h * (1 + 2 * j) for j in range(int((max(ys) - miny) / size) + 1)]:
+            n += 1
+            heapq.heappush(heap, cell(x, y, h))
+    best = max(heap, key=lambda c: c[5])
+    while heap:
+        c = heapq.heappop(heap)
+        if c[5] > best[5]:
+            best = c
+        if -c[0] - best[5] <= precision:
+            continue
+        h2 = c[4] / 2
+        for dx in (-h2, h2):
+            for dy in (-h2, h2):
+                n += 1
+                heapq.heappush(heap, cell(c[2] + dx, c[3] + dy, h2))
+    return best[2], best[3], best[5]
 
 
 def main(src, tol=0.7):
@@ -85,10 +114,13 @@ def main(src, tol=0.7):
         rings = [simplify_ring([proj(c) for c in ring], tol) for polys in by_code[code] for ring in polys[:1]]  # solo el anillo exterior
         rings = [r for r in rings if len(r) >= 3]
         big = max(rings, key=lambda r: abs(area(r)))
-        lx, ly = label_point(big)
+        lx, ly, r = label_point(big)
         d = "".join("M" + "L".join(f"{x:.1f} {y:.1f}" for x, y in r) + "Z" for r in rings)
-        lx, ly = LABELS.get(slug, (lx, ly))
-        out[slug] = {"d": d, "x": round(lx, 1), "y": round(ly, 1), "area": round(sum(abs(area(r)) for r in rings))}
+        if slug in LABELS:  # rótulo fijado a mano: el radio libre alrededor se mide igualmente
+            lx, ly = LABELS[slug]
+            r = max(signed_dist(lx, ly, ring) for ring in rings)
+        fs = max(14, min(27, round(r * 0.8)))  # el número se ajusta al hueco: ni más grande que el distrito ni ilegible
+        out[slug] = {"d": d, "x": round(lx, 1), "y": round(ly, 1), "r": round(r, 1), "fs": fs, "area": round(sum(abs(area(g)) for g in rings))}
     data = {"viewBox": list(CROP), "districts": out,
             "source": "Ajuntament de València, dataset «Distritos» (CC BY 4.0)"}
     dest = Path(__file__).resolve().parent.parent / "app/data/valencia_districts.json"

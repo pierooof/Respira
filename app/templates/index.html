@@ -12,14 +12,15 @@
   <div class="dmap">
     <svg viewBox="{{ view_box|join(' ') }}" role="group" aria-label="Mapa de los 19 distritos de Valencia">
       {% for t in shapes %}
-      <a href="{{ url_for('main.district', slug=t.d.slug) }}" style="--c: {{ t.aqi.color }}; --on: {{ t.aqi.on }}; --i: {{ t.i }}" class="dist"
+      <a href="{{ url_for('main.district', slug=t.d.slug) }}" style="--c: {{ t.aqi.color }}" class="dist"
          data-name="{{ t.d.name }}" data-label="{{ t.aqi.label }}" data-value="{{ t.eaqi if t.eaqi is not none else '—' }}" data-d="{{ t.shape.d }}"
-         aria-label="{{ t.d.name }}: {{ t.aqi.label }}, EAQI {{ t.eaqi if t.eaqi is not none else 'sin dato' }}">
-        <path d="{{ t.shape.d }}"/>
-        <text x="{{ t.shape.x }}" y="{{ t.shape.y }}" class="dnum" aria-hidden="true">{{ t.eaqi if t.eaqi is not none else '—' }}</text>
-      </a>
+         aria-label="{{ t.d.name }}: {{ t.aqi.label }}, EAQI {{ t.eaqi if t.eaqi is not none else 'sin dato' }}"><path d="{{ t.shape.d }}"/></a>
       {% endfor %}
       <path class="dhl" d="" aria-hidden="true"/>
+      <g class="dlabels" aria-hidden="true">
+        {% for t in shapes %}<text x="{{ t.shape.x }}" y="{{ t.shape.y }}" style="--on: {{ t.aqi.on }}; font-size: {{ t.shape.fs }}px">{{ t.eaqi if t.eaqi is not none else '—' }}</text>
+        {% endfor %}
+      </g>
     </svg>
     <p class="hexcap" id="hexcap">Pasa el ratón o enfoca un distrito para ver su valor; pulsa para abrir su ficha.</p>
     <div class="scale" aria-hidden="true">{% for c in scale_colors %}<i style="--c: {{ c }}"></i>{% endfor %}</div>
