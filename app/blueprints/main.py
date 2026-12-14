@@ -5,7 +5,7 @@ from flask import Blueprint, current_app, jsonify, render_template, request
 from flask_login import current_user
 
 from ..models import POLLEN_KINDS, Alert, District, Favorite, Reading
-from ..services import advice, air, levels, openmeteo, waqi
+from ..services import advice, air, levels, openmeteo
 
 bp = Blueprint("main", __name__)
 
@@ -25,8 +25,7 @@ def forecast_data():
 @bp.app_context_processor
 def data_freshness():
     age = openmeteo.cache_age_minutes()
-    return {"stale_minutes": age if age is not None and age >= STALE_MINUTES else None,
-            "waqi_active": waqi.is_active()}
+    return {"stale_minutes": age if age is not None and age >= STALE_MINUTES else None}
 
 
 def cacheable(resp, seconds: int):
@@ -94,7 +93,7 @@ def api_map():
     eaqis = [d["eaqi"] for d in out if d["eaqi"] is not None]
     # La fuente tiene ≈11 km de resolución: si apenas hay diferencia entre barrios, la interfaz lo dice.
     similar = len(eaqis) > 1 and max(eaqis) - min(eaqis) <= 5
-    return cacheable(jsonify(districts=out, available=forecast is not None, similar=similar, stations=waqi.cached_stations(),
+    return cacheable(jsonify(districts=out, available=forecast is not None, similar=similar,
                              age_minutes=openmeteo.cache_age_minutes()), 300)
 
 
@@ -103,7 +102,7 @@ def district(slug):
     d = District.query.filter_by(slug=slug).first_or_404()
     forecast = forecast_data()
     hourly = forecast.get(slug) if forecast else None
-    ctx = {"d": d, "available": hourly is not None, "station": waqi.nearest(waqi.cached_stations(), d.lat, d.lon)}
+    ctx = {"d": d, "available": hourly is not None}
     if hourly:
         today = datetime.now(ZoneInfo(openmeteo.TZ)).date()
         cur = air.current(hourly)

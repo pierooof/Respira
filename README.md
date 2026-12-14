@@ -81,7 +81,6 @@ El usuario demo tiene dos favoritos y un aviso de ejemplo. **Para quitarla de un
 | `MYSQL_URL` | `mysql://usuario:clave@host:puerto/bd`, o bien `MYSQLHOST`, `MYSQLPORT`, `MYSQLUSER`, `MYSQLPASSWORD`, `MYSQLDATABASE` |
 | `TELEGRAM_TOKEN` | Token del bot (de @BotFather). **Solo en el worker**; sin él, bot y avisos quedan desactivados |
 | `TELEGRAM_BOT_USERNAME` | Usuario del bot sin `@`. **En la web** (activa «Generar código» y el enlace al bot); no es secreto |
-| `WAQI_TOKEN` | **Opcional, solo en el worker.** Token gratuito de [aqicn.org](https://aqicn.org/data-platform/token/): añade al mapa las estaciones de medición reales y, en cada ficha, la estación más cercana (escala AQI de EE. UU., sin validar). Léete antes las [condiciones de uso](https://aqicn.org/api/): atribución obligatoria (ya incluida en el pie), prohíbe archivar o revender los datos (por eso solo se guarda el valor actual, nunca en el histórico) y pide avisar por correo a WAQI antes del uso público de una organización sin ánimo de lucro, o un acuerdo explícito si es una empresa |
 | `SEED_DEMO_USER` | `true` (por defecto) crea la cuenta demo en el seed; `false` la desactiva |
 | `CACHE_TTL_SECONDS` / `REFRESH_MINUTES` / `ALERT_HOUR` | Caché (3600), refresco del worker (60) y hora de los avisos (19) |
 
