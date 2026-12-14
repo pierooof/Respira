@@ -6,7 +6,7 @@
 
 ## Capturas
 
-_Diseño actual, con datos de muestra (la fuente real no está disponible desde el entorno de desarrollo): sustitúyelas por capturas de producción tras desplegar._
+_Capturas de producción (<https://respira.pierooof.dev>, 14/12/2026). La fuente solo tenía datos hasta las 00:00, por eso la web indica «Último dato disponible»; con ≈11 km de resolución la mayoría de barrios comparten valor._
 
 | Mapa por distrito | Ficha de barrio |
 |---|---|
