@@ -8,7 +8,7 @@ from telegram.ext import Application, CommandHandler, ContextTypes
 
 from app.extensions import db
 from app.models import User
-from app.services import air, levels, openmeteo, telegram_link
+from app.services import air, openmeteo, telegram_link
 from app.blueprints.main import aqi_info
 
 
@@ -51,7 +51,13 @@ def build(app) -> Application:
         if not ctx.args:
             await update.message.reply_text("Uso: /vincular TUCÓDIGO (lo generas en tu cuenta de la web).")
             return
-        ok = await asyncio.to_thread(vincular_sync, ctx.args[0], update.effective_chat.id)
+        chat_id = update.effective_chat.id
+        if telegram_link.blocked(chat_id):
+            await update.message.reply_text("Demasiados intentos. Espera unos minutos y genera un código nuevo en la web.")
+            return
+        ok = await asyncio.to_thread(vincular_sync, ctx.args[0], chat_id)
+        if not ok:
+            telegram_link.record_fail(chat_id)
         await update.message.reply_text("✅ Cuenta vinculada. ¡Listo para recibir avisos!" if ok
                                         else "Código no válido o caducado. Genera uno nuevo en la web.")
 

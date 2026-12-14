@@ -3,7 +3,7 @@ from flask_login import current_user, login_required
 
 from ..extensions import db
 from ..models import POLLEN_KINDS, Alert, District, Favorite
-from ..services import air, levels, telegram_link
+from ..services import air, telegram_link
 from .main import aqi_info, forecast_data
 
 bp = Blueprint("account", __name__)

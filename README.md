@@ -27,7 +27,9 @@ Python 3.12 · Flask · SQLAlchemy (PyMySQL) · MySQL 8 (utf8mb4) · Flask-Migra
 - **Histórico diario** guardado por un worker y gráficos de evolución por barrio. En el primer arranque el worker rellena los últimos 30 días con datos reales de Open-Meteo.
 - **Usuarios**: registro/login, barrios favoritos y avisos («avísame si el polen de gramíneas será alto mañana en mi barrio») por **Telegram**; la cuenta se vincula con un código de un solo uso desde el bot.
 - **Caché** de la API en base de datos y respeto de sus límites: una única petición por hora para los 19 distritos (el plan gratuito permite 600/min y 5000/h) y reintento espaciado si falla.
-- **Worker** (planificador) en un proceso separado de la web.
+- **Worker** (planificador) en un proceso separado de la web. **La web nunca llama a Open-Meteo**: lee la caché que deja el worker (si lleva >3 h sin actualizarse, muestra un aviso).
+- **Límites de intentos**: 10 fallos de login / 15 min y 10 registros / hora por IP; 5 códigos erróneos / 15 min por chat en el bot. Los contadores son en memoria de cada proceso (con 2 workers de gunicorn el límite real es ≈2×).
+- **CI** (GitHub Actions): `ruff`, `pytest` (SQLite y MySQL 8), `flask db upgrade` + `flask db check` y `pip-audit` informativo. Para probar contra MySQL en local: `TEST_DATABASE_URL=mysql+pymysql://respira:respira@127.0.0.1:3306/respira_test?charset=utf8mb4 pytest`.
 
 > Datos: [Open-Meteo Air Quality](https://open-meteo.com/en/docs/air-quality-api) (CAMS/Copernicus, licencia CC BY 4.0, uso no comercial). Resolución ≈ 11 km: los valores entre barrios cercanos son muy parecidos. El polen solo se publica en temporada; fuera de ella la fuente devuelve valores casi nulos. Los umbrales de polen son orientativos (`app/services/levels.py`).
 

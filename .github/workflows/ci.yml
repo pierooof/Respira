@@ -1,0 +1,45 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      mysql:  # producción es MySQL: migraciones y tests también contra MySQL
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: respira
+          MYSQL_USER: respira
+          MYSQL_PASSWORD: respira
+          MYSQL_ROOT_PASSWORD: root
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot" --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      FLASK_APP: wsgi.py
+      MYSQL_URL: mysql://respira:respira@127.0.0.1:3306/respira
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: pip install -r requirements-dev.txt ruff pip-audit
+      - run: ruff check .
+      - name: Tests (SQLite en memoria)
+        run: pytest -q
+      - name: Migraciones sobre MySQL y que los modelos no se desvíen de ellas
+        run: |
+          flask db upgrade
+          flask db check
+      - name: Tests (MySQL)
+        run: pytest -q
+        env:
+          TEST_DATABASE_URL: mysql+pymysql://respira:respira@127.0.0.1:3306/respira_test?charset=utf8mb4
+      - name: Vulnerabilidades conocidas en dependencias
+        run: pip-audit -r requirements.txt
+        continue-on-error: true  # informativo: no bloquear un PR por un aviso ajeno al cambio

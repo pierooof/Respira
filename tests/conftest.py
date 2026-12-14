@@ -1,3 +1,5 @@
+import os
+
 import pytest
 
 from app import create_app
@@ -9,7 +11,8 @@ from app.seed import seed
 def app():
     app = create_app({
         "TESTING": True,
-        "SQLALCHEMY_DATABASE_URI": "sqlite://",
+        "SQLALCHEMY_DATABASE_URI": os.getenv("TEST_DATABASE_URL", "sqlite://"),  # en CI también se prueba contra MySQL
+        "RATELIMIT_ENABLED": False,
         "SQLALCHEMY_ENGINE_OPTIONS": {},
         "WTF_CSRF_ENABLED": False,
         "SECRET_KEY": "test",

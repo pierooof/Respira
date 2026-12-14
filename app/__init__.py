@@ -4,7 +4,7 @@ from flask import Flask, redirect, request
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from .config import Config
-from .extensions import csrf, db, login_manager, migrate
+from .extensions import csrf, db, limiter, login_manager, migrate
 
 # CSP: scripts propios + CDN de Leaflet/Chart.js; teselas del mapa de OpenStreetMap.
 CSP = (
@@ -50,6 +50,7 @@ def create_app(overrides: dict | None = None) -> Flask:
     db.init_app(app)
     migrate.init_app(app, db)
     csrf.init_app(app)
+    limiter.init_app(app)
     login_manager.init_app(app)
     from . import models  # noqa: F401  (registra las tablas para las migraciones)
 
@@ -58,6 +59,10 @@ def create_app(overrides: dict | None = None) -> Flask:
 
     from . import cli
     cli.register(app)
+
+    @app.errorhandler(429)
+    def too_many(_):
+        return "Demasiados intentos. Espera unos minutos y vuelve a probar.", 429
 
     @app.before_request
     def force_https():

@@ -46,6 +46,17 @@ def test_bot_link_status_unlink(app, monkeypatch):
     assert "Ciutat Vella" in estado and "Benimaclet" in estado and "Moderada" in estado
 
     assert "desvinculada" in _call(application, "desvincular", 5)[0].lower()
+    db.session.commit()  # en MySQL (REPEATABLE READ) cerrar la transacción para ver lo que confirmó el bot
     db.session.refresh(user)
     assert user.telegram_chat_id is None
 
+
+
+def test_bot_blocks_code_guessing(app):
+    app.config["TELEGRAM_TOKEN"] = "123456:TEST"
+    telegram_link._fails.clear()
+    application = worker_bot.build(app)
+    for _ in range(telegram_link.MAX_FAILS):
+        assert "no válido" in _call(application, "vincular", 9, ["MALCODIG"])[0]
+    assert "Demasiados intentos" in _call(application, "vincular", 9, ["MALCODIG"])[0]
+    telegram_link._fails.clear()

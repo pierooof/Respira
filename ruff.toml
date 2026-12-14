@@ -1,0 +1,6 @@
+line-length = 160
+extend-exclude = ["migrations"]
+
+[lint]
+select = ["E", "F"]
+ignore = ["E731"]

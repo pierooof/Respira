@@ -66,12 +66,17 @@ def fetch_remote(districts, client=None, past_days: int = 1, forecast_days: int 
     return out
 
 
-def get_forecast(ttl: int, force: bool = False, client=None) -> dict | None:
-    """Previsión cacheada. Si la API falla devuelve la caché caducada (o None si no hay nada)."""
+def get_forecast(ttl: int, force: bool = False, client=None, fetch: bool = True) -> dict | None:
+    """Previsión cacheada. Si la API falla devuelve la caché caducada (o None si no hay nada).
+
+    `fetch=False` (la web): solo lee la caché, aunque esté caducada; el worker es el único que llama a la API.
+    """
     global _last_attempt
     row = db.session.get(ApiCache, CACHE_KEY)
     if row and not force and (utcnow() - row.fetched_at).total_seconds() < ttl:
         return row.payload
+    if not fetch:
+        return row.payload if row else None
     if time.monotonic() - _last_attempt < MIN_RETRY_SECONDS:
         return row.payload if row else None
     _last_attempt = time.monotonic()
@@ -86,3 +91,9 @@ def get_forecast(ttl: int, force: bool = False, client=None) -> dict | None:
     except IntegrityError:  # otro proceso guardó a la vez
         db.session.rollback()
     return data
+
+
+def cache_age_minutes() -> int | None:
+    """Minutos desde la última actualización de la caché (None si no hay). No carga el JSON."""
+    fetched = db.session.query(ApiCache.fetched_at).filter_by(key=CACHE_KEY).scalar()
+    return None if fetched is None else max(0, int((utcnow() - fetched).total_seconds() // 60))  # MySQL redondea el DATETIME y puede adelantarlo <1 s

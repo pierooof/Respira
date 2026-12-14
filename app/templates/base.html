@@ -42,6 +42,10 @@
   {% endif %}
 {% endwith %}
 
+{% if stale_minutes %}
+<div class="flashes" role="status"><p class="flash error">Los datos no se han actualizado desde hace {{ (stale_minutes // 60) }} h; pueden no ser los actuales.</p></div>
+{% endif %}
+
 <main>{% block content %}{% endblock %}</main>
 
 <footer class="site-foot">

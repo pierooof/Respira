@@ -4,7 +4,7 @@ from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 from sqlalchemy.exc import IntegrityError
 
-from ..extensions import db
+from ..extensions import db, limiter
 from ..forms import LoginForm, RegisterForm
 from ..models import User
 
@@ -21,6 +21,7 @@ def safe_next(target: str | None) -> str:
 
 
 @bp.route("/registro", methods=["GET", "POST"])
+@limiter.limit("10 per hour", methods=["POST"])
 def register():
     if current_user.is_authenticated:
         return redirect(url_for("main.index"))
@@ -42,6 +43,7 @@ def register():
 
 
 @bp.route("/entrar", methods=["GET", "POST"])
+@limiter.limit("10 per 15 minutes", methods=["POST"], deduct_when=lambda resp: resp.status_code != 302)  # solo cuentan los fallos
 def login():
     if current_user.is_authenticated:
         return redirect(url_for("main.index"))

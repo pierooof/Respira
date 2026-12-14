@@ -2,7 +2,7 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from app.extensions import db
-from app.models import Alert, District, User
+from app.models import Alert, User
 from app.seed import DEMO_EMAIL
 from app.services import alerts
 from conftest import make_hourly

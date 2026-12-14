@@ -10,7 +10,8 @@
 
   fetch(el.dataset.url).then((r) => r.json()).then((data) => {
     if (!data.available) status.textContent = "Datos no disponibles ahora mismo. Reintenta en unos minutos.";
-    else status.textContent = "Índice europeo de calidad del aire (EAQI) por distrito.";
+    else status.textContent = "Índice europeo de calidad del aire (EAQI) por distrito." +
+      (data.age_minutes != null ? " Actualizado hace " + (data.age_minutes < 60 ? data.age_minutes + " min." : Math.floor(data.age_minutes / 60) + " h.") : "");
     const items = data.districts.slice().sort((a, b) => (b.eaqi ?? -1) - (a.eaqi ?? -1));
     const group = [];
     items.forEach((d) => {

@@ -1,5 +1,6 @@
 """Códigos de vinculación web ↔ Telegram (un solo uso, caducan a los 15 min)."""
 import secrets
+import time
 from datetime import timedelta
 
 from ..extensions import db
@@ -33,3 +34,22 @@ def consume_code(code: str, chat_id: int) -> User | None:
     user.telegram_chat_id = chat_id
     db.session.commit()
     return user
+
+
+# Freno a adivinar códigos desde el bot. El worker es un solo proceso, así que basta un dict en memoria.
+MAX_FAILS, FAIL_WINDOW = 5, 900
+_fails: dict[int, list[float]] = {}
+
+
+def blocked(chat_id: int) -> bool:
+    now = time.monotonic()
+    recent = [t for t in _fails.get(chat_id, []) if now - t < FAIL_WINDOW]
+    if recent:
+        _fails[chat_id] = recent
+    else:
+        _fails.pop(chat_id, None)
+    return len(recent) >= MAX_FAILS
+
+
+def record_fail(chat_id: int) -> None:
+    _fails.setdefault(chat_id, []).append(time.monotonic())

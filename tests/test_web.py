@@ -3,10 +3,10 @@ import pytest
 from app import create_app
 from app.extensions import db
 from app.models import Alert, District, TelegramLinkCode, User, utcnow
-from app.seed import DEMO_EMAIL, DEMO_PASSWORD
+from app.seed import DEMO_EMAIL, DEMO_PASSWORD, seed
 from app.services import openmeteo, telegram_link
 from conftest import make_hourly
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 
@@ -14,7 +14,6 @@ from zoneinfo import ZoneInfo
 def fake_api(monkeypatch):
     """Sin red: la 'API' devuelve datos sintéticos de hoy y mañana para todos los distritos."""
     today = datetime.now(ZoneInfo("Europe/Madrid")).date()
-    day = f"{today.year}-{today.month:02d}-{today.day:02d}"
     # dos días desde hoy; si hoy es fin de mes, 'make_hourly' no genera fechas válidas, así que lo construimos aquí
     from datetime import timedelta
     times = [f"{(today + timedelta(days=d)).isoformat()}T{h:02d}:00" for d in range(3) for h in range(24)]
@@ -28,6 +27,12 @@ def fake_api(monkeypatch):
     monkeypatch.setattr(openmeteo, "_last_attempt", 0.0)
 
 
+@pytest.fixture
+def primed(app):
+    """El worker deja la previsión en la caché; la web solo la lee."""
+    openmeteo.get_forecast(3600, force=True)
+
+
 def login(client, email=DEMO_EMAIL, password=DEMO_PASSWORD):
     return client.post("/entrar", data={"email": email, "password": password}, follow_redirects=True)
 
@@ -37,7 +42,7 @@ def test_health(client):
     assert r.status_code == 200 and r.json["status"] == "ok"
 
 
-def test_map_api_and_pages(client):
+def test_map_api_and_pages(client, primed):
     data = client.get("/api/map").json
     assert data["available"] and len(data["districts"]) == 19
     assert data["districts"][0]["label"] == "Moderada" and data["districts"][0]["dominant"] == "NO₂"
@@ -149,3 +154,39 @@ def test_demo_can_be_disabled_and_removed(client, app):
     assert User.query.filter_by(email=DEMO_EMAIL).first() is None  # ...y no la recrea
     assert DEMO_EMAIL not in client.get("/entrar").get_data(as_text=True)
     assert District.query.count() == 19
+
+
+def test_web_never_calls_the_api(client, monkeypatch):
+    def boom(*a, **kw):
+        raise AssertionError("la web no debe llamar a Open-Meteo")
+    monkeypatch.setattr(openmeteo, "fetch_remote", boom)
+    r = client.get("/api/map")
+    assert r.json["available"] is False and client.get("/barrio/ciutat-vella").status_code == 200
+
+
+def test_api_is_cacheable_and_reports_age(client, primed):
+    r = client.get("/api/map")
+    assert "max-age=300" in r.headers["Cache-Control"] and r.json["age_minutes"] == 0
+    assert "max-age=600" in client.get("/api/district/ciutat-vella/history").headers["Cache-Control"]
+
+
+def test_stale_banner(app, client, primed):
+    assert "no se han actualizado" not in client.get("/barrios").get_data(as_text=True)
+    row = db.session.get(openmeteo.ApiCache, openmeteo.CACHE_KEY)
+    row.fetched_at = utcnow() - timedelta(hours=5, minutes=5)
+    db.session.commit()
+    assert "hace 5 h" in client.get("/barrios").get_data(as_text=True)
+
+
+def test_login_is_rate_limited():
+    app = create_app({"TESTING": True, "SQLALCHEMY_DATABASE_URI": "sqlite://", "SQLALCHEMY_ENGINE_OPTIONS": {},
+                      "WTF_CSRF_ENABLED": False, "SECRET_KEY": "test", "RATELIMIT_ENABLED": True})
+    with app.app_context():
+        db.create_all()
+        seed()
+        client = app.test_client()
+        for _ in range(10):
+            assert client.post("/entrar", data={"email": DEMO_EMAIL, "password": "mal"}).status_code == 200
+        assert client.post("/entrar", data={"email": DEMO_EMAIL, "password": "mal"}).status_code == 429
+        db.session.remove()
+        db.drop_all()

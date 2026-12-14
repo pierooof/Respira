@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
-from flask import Blueprint, abort, current_app, jsonify, render_template, request
+from flask import Blueprint, current_app, jsonify, render_template, request
 from flask_login import current_user
 
 from ..models import POLLEN_KINDS, Alert, District, Favorite, Reading
@@ -14,8 +14,25 @@ MONTHS = ("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", 
 POLLUTANT_UNITS = "µg/m³"
 
 
+STALE_MINUTES = 180  # a partir de aquí avisamos de que los datos no están al día
+
+
 def forecast_data():
-    return openmeteo.get_forecast(current_app.config["CACHE_TTL_SECONDS"])
+    # La web nunca llama a Open-Meteo: lee lo que haya dejado el worker.
+    return openmeteo.get_forecast(current_app.config["CACHE_TTL_SECONDS"], fetch=False)
+
+
+@bp.app_context_processor
+def data_freshness():
+    age = openmeteo.cache_age_minutes()
+    return {"stale_minutes": age if age is not None and age >= STALE_MINUTES else None}
+
+
+def cacheable(resp, seconds: int):
+    """Respuestas públicas, iguales para todos: que las guarden el navegador y Cloudflare."""
+    resp.cache_control.public = True
+    resp.cache_control.max_age = seconds
+    return resp
 
 
 def aqi_info(eaqi):
@@ -73,7 +90,8 @@ def api_map():
             "eaqi": cur["eaqi"] if cur else None, "label": info["label"], "color": info["color"],
             "dominant": levels.POLLUTANT_NAMES.get(cur["dominant"]) if cur else None,
         })
-    return jsonify(districts=out, available=forecast is not None)
+    return cacheable(jsonify(districts=out, available=forecast is not None,
+                             age_minutes=openmeteo.cache_age_minutes()), 300)
 
 
 @bp.get("/barrio/<slug>")
@@ -112,11 +130,11 @@ def api_history(slug):
     d = District.query.filter_by(slug=slug).first_or_404()
     days = min(max(request.args.get("days", 30, type=int), 1), 365)
     rows = (Reading.query.filter_by(district_id=d.id).order_by(Reading.date.desc()).limit(days).all())[::-1]
-    return jsonify(
+    return cacheable(jsonify(
         dates=[r.date.isoformat() for r in rows],
         eaqi=[r.eaqi for r in rows], pm10=[r.pm10 for r in rows], pm2_5=[r.pm2_5 for r in rows],
         no2=[r.no2 for r in rows], o3=[r.o3 for r in rows],
         pollen={k: [getattr(r, f"{k}_pollen") for r in rows] for k in POLLEN_KINDS},
         pollen_names=levels.POLLEN_NAMES,
         aqi_bounds=levels.AQI_BOUNDS, aqi_colors=levels.AQI_COLORS,
-    )
+    ), 600)
