@@ -24,7 +24,7 @@ def fake_api(monkeypatch):
         if k != "time" and len(base[k]) != n:
             base[k] = (base[k] * 3)[:n]
     monkeypatch.setattr(openmeteo, "fetch_remote", lambda districts, client=None, **kw: {d.slug: base for d in districts})
-    monkeypatch.setattr(openmeteo, "_last_attempt", 0.0)
+    monkeypatch.setattr(openmeteo, "_last_attempt", None)
 
 
 @pytest.fixture
@@ -245,3 +245,8 @@ def test_district_page_hides_zero_pollen_and_labels_levels(client, primed):
     page = client.get("/barrio/ciutat-vella").get_data(as_text=True)
     assert "Calidad del aire: moderada" in page and "Contaminantes" in page
     assert page.count('class="chip"') >= 4  # un nivel por contaminante
+
+
+def test_first_fetch_is_not_throttled_on_a_freshly_booted_host(app, monkeypatch):
+    monkeypatch.setattr(openmeteo.time, "monotonic", lambda: 5.0)  # 5 s de uptime, como un contenedor recién creado
+    assert openmeteo.get_forecast(3600, force=True) is not None

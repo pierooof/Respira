@@ -39,7 +39,7 @@ HOURLY = {
     "ragweed_pollen": "ragweed",
 }
 
-_last_attempt = 0.0
+_last_attempt: float | None = None  # monotonic del último intento; None = ninguno (no vale 0.0: en un host recién arrancado monotonic() < 60)
 
 # Si la fuente aún no tiene datos de una hora a veces devuelve 0.0 en lugar de null. Aire real con los cinco
 # valores exactamente a cero no existe: esas horas son «sin dato», no «aire excelente».
@@ -91,7 +91,7 @@ def get_forecast(ttl: int, force: bool = False, client=None, fetch: bool = True)
         return row.payload
     if not fetch:
         return row.payload if row else None
-    if time.monotonic() - _last_attempt < MIN_RETRY_SECONDS:
+    if _last_attempt is not None and time.monotonic() - _last_attempt < MIN_RETRY_SECONDS:
         return row.payload if row else None
     _last_attempt = time.monotonic()
     try:
