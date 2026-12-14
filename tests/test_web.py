@@ -4,7 +4,7 @@ from app import create_app
 from app.extensions import db
 from app.models import Alert, District, TelegramLinkCode, User, utcnow
 from app.seed import DEMO_EMAIL, DEMO_PASSWORD, seed
-from app.services import openmeteo, telegram_link
+from app.services import openmeteo, telegram_link, waqi
 from conftest import make_hourly
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -221,3 +221,19 @@ def test_password_reset_token_is_single_use_and_expires(client, app):
 
 def test_map_says_when_districts_barely_differ(client, primed):
     assert client.get("/api/map").json["similar"] is True  # la API simulada da lo mismo a todos
+
+
+class FakeClient:
+    def get(self, url, params=None, timeout=None):
+        import httpx
+        body = {"status": "ok", "data": [{"lat": 39.4745, "lon": -0.3770, "aqi": "52", "station": {"name": "Plaça de l'Ajuntament"}}]}
+        return httpx.Response(200, json=body, request=httpx.Request("GET", url))
+
+
+def test_web_shows_station_and_attribution_only_with_data(client, app, primed):
+    assert "World Air Quality Index" not in client.get("/barrio/ciutat-vella").get_data(as_text=True)
+    assert client.get("/api/map").json["stations"] == []
+    waqi.refresh("t", FakeClient())
+    page = client.get("/barrio/ciutat-vella").get_data(as_text=True)
+    assert "Estación más cercana" in page and "AQI EE. UU. 52" in page and "World Air Quality Index" in page
+    assert client.get("/api/map").json["stations"][0]["name"] == "Plaça de l'Ajuntament"

@@ -46,5 +46,6 @@ class Config:
 
     TELEGRAM_TOKEN = os.getenv("TELEGRAM_TOKEN", "")
     TELEGRAM_BOT_USERNAME = os.getenv("TELEGRAM_BOT_USERNAME", "")
+    WAQI_TOKEN = os.getenv("WAQI_TOKEN", "")  # opcional; solo el worker lo usa
     CACHE_TTL_SECONDS = int(os.getenv("CACHE_TTL_SECONDS", "3600"))
     REFRESH_MINUTES = int(os.getenv("REFRESH_MINUTES", "60"))

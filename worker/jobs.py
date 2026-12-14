@@ -4,14 +4,30 @@ import time
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
+import httpx
+
 from app.models import Alert, District, Reading, User
-from app.services import air, alerts, openmeteo
+from app.services import air, alerts, openmeteo, waqi
 
 log = logging.getLogger("worker")
 
 
+def refresh_stations(app):
+    """Estaciones de WAQI (opcional). El token va en la URL: solo se registra el tipo de error, nunca el mensaje."""
+    token = app.config["WAQI_TOKEN"]
+    if not token:
+        return
+    with app.app_context():
+        try:
+            log.info("waqi: %s estaciones", waqi.refresh(token))
+        except (httpx.HTTPError, ValueError, KeyError) as exc:
+            status = getattr(getattr(exc, "response", None), "status_code", "")
+            log.warning("waqi: no disponible (%s %s)", type(exc).__name__, status)
+
+
 def refresh(app):
     """Refresca la caché de Open-Meteo y guarda el histórico del día."""
+    refresh_stations(app)
     with app.app_context():
         forecast = openmeteo.get_forecast(app.config["CACHE_TTL_SECONDS"], force=True)
         if not forecast:

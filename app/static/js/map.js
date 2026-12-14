@@ -37,6 +37,10 @@
       li.append(a);
       list.append(li);
     });
+    (data.stations || []).forEach((st) => {
+      L.circleMarker([st.lat, st.lon], { radius: 6, color: "#14211f", weight: 2, fillColor: st.color, fillOpacity: 1 })
+        .bindTooltip(st.name + " · AQI EE. UU. " + st.aqi + " (" + st.label + ")", { className: "tip" }).addTo(map);
+    });
     if (group.length) map.fitBounds(L.featureGroup(group).getBounds().pad(0.1));
   }).catch(() => (status.textContent = "No se pudieron cargar los datos."));
 })();

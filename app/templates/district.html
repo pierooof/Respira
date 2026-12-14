@@ -33,6 +33,10 @@
     <ul class="advice">
       {% for a in advice %}<li>{{ a }}</li>{% endfor %}
     </ul>
+    {% if station %}
+    <p class="small muted" style="--c: {{ station.color }}">Estación más cercana: <strong>{{ station.name }}</strong> ({{ station.km }} km) mide
+      <span class="chip">AQI EE. UU. {{ station.aqi }} · {{ station.label }}</span>. Otra escala distinta del EAQI; datos sin validar.</p>
+    {% endif %}
   </div>
 </section>
 
