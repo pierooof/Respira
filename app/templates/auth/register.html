@@ -2,7 +2,7 @@
 {% block title %}Crear cuenta · Respira{% endblock %}
 {% block content %}
 <div class="auth-card">
-  <h1 style="font-size:2rem">Crear cuenta</h1>
+  <h1>Crear cuenta</h1>
   <form method="post" novalidate>
     {{ form.hidden_tag() }}
     {% for f, ac in [(form.email, 'email'), (form.password, 'new-password'), (form.confirm, 'new-password')] %}

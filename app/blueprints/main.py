@@ -1,11 +1,11 @@
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
-from flask import Blueprint, current_app, jsonify, render_template, request
+from flask import Blueprint, Response, current_app, g, jsonify, render_template, request, url_for
 from flask_login import current_user
 
 from ..models import POLLEN_KINDS, Alert, District, Favorite, Reading
-from ..services import advice, air, levels, openmeteo
+from ..services import advice, air, hexmap, levels, openmeteo
 
 bp = Blueprint("main", __name__)
 
@@ -20,6 +20,12 @@ STALE_MINUTES = 180  # a partir de aquí avisamos de que los datos no están al 
 def forecast_data():
     # La web nunca llama a Open-Meteo: lee lo que haya dejado el worker.
     return openmeteo.get_forecast(current_app.config["CACHE_TTL_SECONDS"], fetch=False)
+
+
+@bp.app_context_processor
+def page_air():
+    """El «aire» de la página (color y ritmo de respiración) cuelga de <html>; cada vista lo fija en g.air."""
+    return {"air": g.get("air") or aqi_info(None)}
 
 
 @bp.app_context_processor
@@ -38,8 +44,10 @@ def cacheable(resp, seconds: int):
 def aqi_info(eaqi):
     idx = levels.aqi_level(eaqi)
     if idx is None:
-        return {"idx": None, "label": "Sin datos", "color": "#b9b4a8"}
-    return {"idx": idx, "label": levels.AQI_LABELS[idx], "color": levels.AQI_COLORS[idx]}
+        return {"idx": None, "label": "Sin datos", "color": "#b9b4a8", "on": "#0b1f24", "breath": 5, "amp": 1.04}
+    breath, amp = levels.BREATH[idx]
+    return {"idx": idx, "label": levels.AQI_LABELS[idx], "color": levels.AQI_COLORS[idx], "on": levels.AQI_TEXT[idx],
+            "breath": breath, "amp": amp}
 
 
 def pollen_rows(pollen: dict):
@@ -55,6 +63,13 @@ def pollen_rows(pollen: dict):
     return rows
 
 
+def pollutant_row(kind, value):
+    idx = levels.pollutant_level(kind, value)
+    return {"name": levels.POLLUTANT_NAMES[kind], "value": value, "idx": idx,
+            "label": "Sin datos" if idx is None else levels.AQI_LABELS[idx],
+            "color": "#b9b4a8" if idx is None else levels.AQI_COLORS[idx]}
+
+
 def day_label(d: date, today: date) -> str:
     if d == today:
         return "Hoy"
@@ -63,19 +78,51 @@ def day_label(d: date, today: date) -> str:
     return f"{WEEKDAYS[d.weekday()].capitalize()} {d.day}"
 
 
+def district_items(order_by):
+    forecast = forecast_data()
+    items = []
+    for d in District.query.order_by(order_by).all():
+        cur = air.current(forecast[d.slug]) if forecast and d.slug in forecast else None
+        eaqi = cur["eaqi"] if cur else None
+        items.append({"d": d, "aqi": aqi_info(eaqi), "eaqi": eaqi, "cur": cur})
+    return items, forecast is not None
+
+
 @bp.get("/")
 def index():
-    return render_template("index.html")
+    items, available = district_items(District.id)
+    pos = hexmap.layout([(it["d"].slug, it["d"].lat, it["d"].lon) for it in items])
+    for i, it in enumerate(items):
+        it["x"], it["y"] = pos[it["d"].slug]
+        it["i"] = i
+    known = [it["eaqi"] for it in items if it["eaqi"] is not None]
+    city = round(sum(known) / len(known)) if known else None
+    g.air = aqi_info(city)
+    ranking = sorted(items, key=lambda it: -1 if it["eaqi"] is None else it["eaqi"], reverse=True)
+    return render_template("index.html", tiles=items, ranking=ranking, city=city, available=available,
+                           n_rows=max((it["y"] for it in items), default=0) + 1, cols=hexmap.COLS,
+                           advice=advice.advice(g.air["idx"], None), scale_colors=levels.AQI_COLORS)
 
 
 @bp.get("/barrios")
 def districts():
-    forecast = forecast_data()
-    items = []
-    for d in District.query.order_by(District.name).all():
-        cur = air.current(forecast[d.slug]) if forecast and d.slug in forecast else None
-        items.append({"d": d, "aqi": aqi_info(cur["eaqi"] if cur else None), "cur": cur})
+    items, _ = district_items(District.name)
     return render_template("districts.html", items=items)
+
+
+@bp.get("/robots.txt")
+def robots():
+    return Response(f"User-agent: *\nAllow: /\nSitemap: {current_app.config['APP_URL']}/sitemap.xml\n", mimetype="text/plain")
+
+
+@bp.get("/sitemap.xml")
+def sitemap():
+    base = current_app.config["APP_URL"]
+    paths = [url_for("main.index"), url_for("main.districts")]
+    paths += [url_for("main.district", slug=d.slug) for d in District.query.order_by(District.id)]
+    urls = "".join(f"<url><loc>{base}{p}</loc></url>" for p in paths)
+    xml = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>'
+    return Response(xml, mimetype="application/xml")
 
 
 @bp.get("/api/map")
@@ -111,8 +158,9 @@ def district(slug):
         days = [x for x in air.daily_summaries(hourly) if x["date"] >= today]
         ctx.update(
             cur=cur, aqi=aqi_info(cur["eaqi"]), pollen=pollen,
+            active_pollen=[r for r in pollen if r["value"]],
             dominant=levels.POLLUTANT_NAMES.get(cur["dominant"]),
-            pollutants=[{"name": levels.POLLUTANT_NAMES[k], "value": cur[k]} for k in levels.POLLUTANT_NAMES],
+            pollutants=[pollutant_row(k, cur[k]) for k in levels.POLLUTANT_NAMES],
             advice=advice.advice(levels.aqi_level(cur["eaqi"]), top_pollen),
             has_pollen=any(r["value"] is not None for r in pollen),
             days=[{
@@ -120,6 +168,10 @@ def district(slug):
                 "pollen": {r["kind"]: r for r in pollen_rows(x["pollen"])},
             } for x in days],
         )
+    g.air = ctx.get("aqi") or aqi_info(None)
+    if hourly:  # solo los tipos de polen que algún día llegan a «moderado»: seis filas de «Bajo» son ruido
+        ctx["forecast_pollen"] = [(k, n) for k, n in levels.POLLEN_NAMES.items()
+                                  if any((day["pollen"][k]["idx"] or 0) >= 1 for day in ctx["days"])]
     is_fav, alerts = False, []
     if current_user.is_authenticated:
         is_fav = Favorite.query.filter_by(user_id=current_user.id, district_id=d.id).first() is not None

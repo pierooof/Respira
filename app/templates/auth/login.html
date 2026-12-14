@@ -2,7 +2,7 @@
 {% block title %}Entrar · Respira{% endblock %}
 {% block content %}
 <div class="auth-card">
-  <h1 style="font-size:2rem">Entrar</h1>
+  <h1>Entrar</h1>
   <form method="post" novalidate>
     {{ form.hidden_tag() }}
     <label>{{ form.email.label.text }} {{ form.email(autocomplete="email", inputmode="email", required=True) }}</label>

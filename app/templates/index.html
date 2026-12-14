@@ -1,28 +1,30 @@
 {% extends "base.html" %}
-{% block head %}
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="">
-{% endblock %}
+{% from "_rows.html" import rows %}
+{% block description %}Calidad del aire en Valencia ahora mismo, barrio a barrio: EAQI, polen, previsión de 5 días y avisos por Telegram.{% endblock %}
 {% block content %}
 <section class="hero">
-  <p class="eyebrow">Valencia · 19 distritos</p>
-  <h1>El aire de Valencia, <em>barrio a barrio</em>.</h1>
-  <p class="lead">Calidad del aire y polen ahora mismo, con previsión de los próximos días y avisos para quien lo necesita.</p>
+  <div>
+    <p class="kicker">València · EAQI medio de los 19 barrios</p>
+    <h1><span class="bignum">{{ city if city is not none else '—' }}</span><span class="lvl">{{ air.label }}</span><span class="sr-only">: calidad del aire en Valencia ahora mismo</span></h1>
+    <p class="lead">{% if advice %}{{ advice[0] }}{% else %}Los datos no están disponibles ahora mismo. Vuelve a intentarlo en unos minutos.{% endif %}</p>
+  </div>
+  <div class="hexmap">
+    <ul class="hexgrid" style="--cols: {{ cols }}; --rows: {{ n_rows }}" aria-label="Los 19 barrios de Valencia">
+      {% for t in tiles %}
+      <li class="hex" style="--x: {{ t.x }}; --y: {{ t.y }}; --i: {{ t.i }}; --c: {{ t.aqi.color }}; --on: {{ t.aqi.on }}">
+        <a href="{{ url_for('main.district', slug=t.d.slug) }}" data-name="{{ t.d.name }}" data-label="{{ t.aqi.label }}"
+           aria-label="{{ t.d.name }}: {{ t.aqi.label }}, EAQI {{ t.eaqi if t.eaqi is not none else 'sin dato' }}">{{ t.eaqi if t.eaqi is not none else '—' }}</a>
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="hexcap" id="hexcap">Cada hexágono es un barrio, colocado según su situación en la ciudad.</p>
+    <div class="scale" aria-hidden="true">{% for c in scale_colors %}<i style="--c: {{ c }}"></i>{% endfor %}</div>
+    <div class="scale-ends" aria-hidden="true"><span>Buena</span><span>Extremadamente mala</span></div>
+  </div>
 </section>
 
-<section class="map-wrap">
-  <div id="map" data-url="{{ url_for('main.api_map') }}" data-base="{{ url_for('main.index') }}barrio/" role="application" aria-label="Mapa de calidad del aire por distrito"></div>
-  <aside class="rank">
-    <h2>Ahora mismo</h2>
-    <p class="muted small" id="map-status">Cargando datos…</p>
-    <ol id="rank-list" class="rank-list"></ol>
-    <div class="legend" aria-label="Escala del índice europeo de calidad del aire">
-      <span style="--c:#3fd0c4">Buena</span><span style="--c:#7bc96f">Aceptable</span><span style="--c:#f2c94c">Moderada</span>
-      <span style="--c:#f2994a">Mala</span><span style="--c:#c0392b">Muy mala</span><span style="--c:#7b2d8e">Extrema</span>
-    </div>
-  </aside>
+<section class="block" style="margin-top:0">
+  <div class="section-head"><h2>De más a menos contaminado</h2><p class="muted small">La fuente tiene ≈11 km de resolución: los barrios cercanos se parecen.</p></div>
+  {{ rows(ranking) }}
 </section>
-{% endblock %}
-{% block scripts %}
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin=""></script>
-<script src="{{ url_for('static', filename='js/map.js') }}"></script>
 {% endblock %}

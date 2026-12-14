@@ -16,12 +16,12 @@
 
 ## Stack
 
-Python 3.12 · Flask · SQLAlchemy (PyMySQL) · MySQL 8 (utf8mb4) · Flask-Migrate · Flask-Login · Flask-WTF (CSRF) · httpx · APScheduler · python-telegram-bot · Leaflet · Chart.js · gunicorn.
+Python 3.12 · Flask · SQLAlchemy (PyMySQL) · MySQL 8 (utf8mb4) · Flask-Migrate · Flask-Login · Flask-WTF (CSRF) · Flask-Limiter · httpx · APScheduler · python-telegram-bot · Chart.js (autoalojado) · Bricolage Grotesque (autoalojada) · gunicorn.
 
 ## Funcionalidades
 
 - Seed con los **19 distritos** de Valencia y sus coordenadas.
-- **Mapa** (Leaflet) con cada distrito coloreado por el EAQI actual.
+- **Cartograma hexagonal** de los 19 distritos (HTML + CSS, sin librerías de mapas), coloreado por el EAQI actual. La página entera «respira»: el color de fondo y el ritmo de la animación dependen del nivel del aire (ver `DESIGN.md`).
 - **Ficha de barrio**: valores actuales, contaminante dominante (PM10, PM2.5, NO₂, O₃), polen por tipo (gramíneas, olivo, abedul, aliso, artemisa, ambrosía) con etiquetas _bajo / moderado / alto / muy alto_ y previsión de los próximos días.
 - **Recomendaciones** sencillas según el nivel (p. ej. evitar el deporte al aire libre).
 - **Histórico diario** guardado por un worker y gráficos de evolución por barrio. En el primer arranque el worker rellena los últimos 30 días con datos reales de Open-Meteo.

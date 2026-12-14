@@ -221,3 +221,26 @@ def test_password_reset_token_is_single_use_and_expires(client, app):
 
 def test_map_says_when_districts_barely_differ(client, primed):
     assert client.get("/api/map").json["similar"] is True  # la API simulada da lo mismo a todos
+
+
+def test_robots_sitemap_and_404(client):
+    assert "Sitemap:" in client.get("/robots.txt").get_data(as_text=True)
+    xml = client.get("/sitemap.xml")
+    assert xml.mimetype == "application/xml" and xml.get_data(as_text=True).count("<url>") == 21  # inicio + barrios + 19 fichas
+    page = client.get("/no-existe")
+    assert page.status_code == 404 and "404" in page.get_data(as_text=True)
+
+
+def test_home_is_a_hex_map_with_a_link_per_district_and_strict_csp(client, primed):
+    r = client.get("/")
+    html = r.get_data(as_text=True)
+    assert html.count('class="hex"') == 19 and 'href="/barrio/ciutat-vella"' in html
+    assert "--air:" in html and 'rel="canonical"' in html and "Saltar al contenido" in html
+    csp = r.headers["Content-Security-Policy"]
+    assert "script-src 'self';" in csp and "http" not in csp  # todo propio: ni CDN ni fuentes ni teselas externas
+
+
+def test_district_page_hides_zero_pollen_and_labels_levels(client, primed):
+    page = client.get("/barrio/ciutat-vella").get_data(as_text=True)
+    assert "Calidad del aire: moderada" in page and "Contaminantes" in page
+    assert page.count('class="chip"') >= 4  # un nivel por contaminante

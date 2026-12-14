@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}No encontrada · Respira{% endblock %}
+{% block content %}
+<section class="err404">
+  <h1><span class="bignum">404</span><span class="lvl">Aquí no hay aire que medir</span></h1>
+  <p class="lead">Esa página no existe. Prueba con el <a href="{{ url_for('main.index') }}">mapa</a> o la <a href="{{ url_for('main.districts') }}">lista de barrios</a>.</p>
+</section>
+{% endblock %}

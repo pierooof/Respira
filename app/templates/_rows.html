@@ -1,0 +1,11 @@
+{% macro rows(items) %}
+<ol class="rows">
+  {% for it in items %}
+  <li><a class="row" href="{{ url_for('main.district', slug=it.d.slug) }}" style="--c: {{ it.aqi.color }}">
+    <span>{{ it.d.name }}<span class="sr-only"> · {{ it.aqi.label }}</span></span>
+    <span class="bar" aria-hidden="true"><i style="--p: {{ [it.eaqi or 0, 100] | min }}"></i></span>
+    <b>{{ it.eaqi if it.eaqi is not none else '—' }}</b>
+  </a></li>
+  {% endfor %}
+</ol>
+{% endmacro %}

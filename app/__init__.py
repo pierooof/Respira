@@ -6,13 +6,9 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from .config import Config
 from .extensions import csrf, db, limiter, login_manager, migrate
 
-# CSP: scripts propios + CDN de Leaflet/Chart.js; teselas del mapa de OpenStreetMap.
+# CSP: todo es propio (fuentes, Chart.js y el JS de la app se sirven desde /static). 'unsafe-inline' solo en estilos (variables --air).
 CSP = (
-    "default-src 'self'; "
-    "script-src 'self' https://unpkg.com https://cdn.jsdelivr.net; "
-    "style-src 'self' 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com; "
-    "font-src 'self' https://fonts.gstatic.com; "
-    "img-src 'self' data: https://tile.openstreetmap.org https://unpkg.com; "
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; "
     "connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 )
 
@@ -59,6 +55,11 @@ def create_app(overrides: dict | None = None) -> Flask:
 
     from . import cli
     cli.register(app)
+
+    @app.errorhandler(404)
+    def not_found(_):
+        from flask import render_template
+        return render_template("404.html"), 404
 
     @app.errorhandler(429)
     def too_many(_):

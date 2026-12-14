@@ -28,3 +28,10 @@ def test_advice_by_level():
     out = advice.advice(0, 3)
     assert len(out) == 2 and "alérgico" in out[1]
     assert advice.advice(None, 0) == []
+
+
+def test_pollutant_levels_follow_eea_bands():
+    from app.services import levels
+    assert levels.pollutant_level("pm10", 20) == 0 and levels.pollutant_level("pm10", 21) == 1
+    assert levels.pollutant_level("no2", 400) == 5 and levels.pollutant_level("o3", None) is None
+    assert levels.pollutant_level("pm2_5", 0) == 0
