@@ -235,6 +235,7 @@ def test_home_is_a_hex_map_with_a_link_per_district_and_strict_csp(client, prime
     r = client.get("/")
     html = r.get_data(as_text=True)
     assert html.count('class="hex"') == 19 and 'href="/barrio/ciutat-vella"' in html
+    assert 'property="og:image"' in html and client.get("/static/og.png").mimetype == "image/png"
     assert "--air:" in html and 'rel="canonical"' in html and "Saltar al contenido" in html
     csp = r.headers["Content-Security-Policy"]
     assert "script-src 'self';" in csp and "http" not in csp  # todo propio: ni CDN ni fuentes ni teselas externas

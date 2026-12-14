@@ -20,3 +20,8 @@ Es una utilidad, no un portfolio: sin loader ni WebGL; el esfuerzo va a tipo, co
 - **Movimiento:** `--ease: cubic-bezier(.22,.8,.24,1)`; respiración = `transform: scale` en bucle por CSS, desfasada por barrio (onda a través del mapa); transición entre páginas con View Transitions (círculo desde el clic). Con `prefers-reduced-motion`: nada se mueve.
 - **Cartograma hexagonal** en lugar de Leaflet: la fuente tiene ≈11 km de resolución, así que unas fronteras exactas sugerirían una precisión inexistente; además no depende de teselas ni CDN y es táctil.
 - **Sin JS para lo esencial:** mapa, cifras y animaciones son HTML + CSS. `app.js` solo guarda el origen del clic y rotula el hexágono.
+
+## Decisiones de QA
+- **Reposo:** inicio, fichas y 404 respiran (cifra, halo y hexágonos). Acceso y registro (formularios) se quedan quietos a propósito: el movimiento en un formulario distrae.
+- **Hover de botones:** el relleno de tinta que se infla desde el centro (`.btn::before`) es el tratamiento; la herramienta de QA lo clasifica como «solo color» porque anima un pseudoelemento.
+- **Enlace de salto:** es el primer foco de cada página («Saltar al contenido»); la herramienta de QA busca «skip» o `#main` en el texto, por eso lo marca como falso negativo.

@@ -6,6 +6,8 @@
 
 ## Capturas
 
+_Diseño actual, con datos de muestra (la fuente real no está disponible desde el entorno de desarrollo): sustitúyelas por capturas de producción tras desplegar._
+
 | Mapa por distrito | Ficha de barrio |
 |---|---|
 | ![Mapa de calidad del aire de Valencia](docs/mapa.jpg) | ![Ficha de barrio: EAQI, contaminantes y polen](docs/ficha.jpg) |
