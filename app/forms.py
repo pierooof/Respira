@@ -18,3 +18,14 @@ class LoginForm(FlaskForm):
     email = EmailField("Correo electrónico", filters=[lambda s: (s or "").strip().lower()],
                         validators=[DataRequired(), Length(max=190)])
     password = PasswordField("Contraseña", validators=[DataRequired(), Length(max=128)])
+
+
+class ResetForm(FlaskForm):
+    password = PasswordField("Nueva contraseña", validators=[
+        DataRequired("Escribe una contraseña."), Length(min=8, max=128, message="Entre 8 y 128 caracteres.")])
+    confirm = PasswordField("Repite la contraseña", validators=[
+        EqualTo("password", message="Las contraseñas no coinciden.")])
+
+
+class DeleteAccountForm(FlaskForm):
+    password = PasswordField("Tu contraseña", validators=[DataRequired(), Length(max=128)])

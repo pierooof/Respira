@@ -1,12 +1,13 @@
 from urllib.parse import urlsplit
 
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import Blueprint, current_app, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 from sqlalchemy.exc import IntegrityError
 
 from ..extensions import db, limiter
-from ..forms import LoginForm, RegisterForm
+from ..forms import LoginForm, RegisterForm, ResetForm
 from ..models import User
+from ..services import password_reset
 
 bp = Blueprint("auth", __name__)
 
@@ -55,6 +56,22 @@ def login():
             return redirect(safe_next(request.args.get("next")))
         flash("Correo o contraseña incorrectos.", "error")  # mensaje genérico a propósito
     return render_template("auth/login.html", form=form)
+
+
+@bp.route("/clave/<token>", methods=["GET", "POST"])
+@limiter.limit("10 per hour", methods=["POST"])
+def reset_password(token):
+    user = password_reset.user_for_token(token, current_app.config["SECRET_KEY"])
+    if user is None:
+        flash("El enlace no es válido o ha caducado. Pide otro con /clave en el bot de Telegram.", "error")
+        return redirect(url_for("auth.login"))
+    form = ResetForm()
+    if form.validate_on_submit():
+        user.set_password(form.password.data)
+        db.session.commit()
+        flash("Contraseña cambiada. Ya puedes entrar.", "success")
+        return redirect(url_for("auth.login"))
+    return render_template("auth/reset.html", form=form)
 
 
 @bp.post("/salir")

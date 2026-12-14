@@ -1,8 +1,9 @@
-from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, url_for
-from flask_login import current_user, login_required
+from flask import Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request, url_for
+from flask_login import current_user, login_required, logout_user
 
-from ..extensions import db
-from ..models import POLLEN_KINDS, Alert, District, Favorite
+from ..extensions import db, limiter
+from ..forms import DeleteAccountForm
+from ..models import POLLEN_KINDS, Alert, District, Favorite, TelegramLinkCode, User
 from ..services import air, telegram_link
 from .main import aqi_info, forecast_data
 
@@ -30,7 +31,7 @@ def account():
         "account.html", favs=favs, alerts=current_user.alerts,
         bot_enabled=bot_enabled(),
         bot_url=f"https://t.me/{username}" if username else None,
-        code=request.args.get("code"),
+        code=request.args.get("code"), delete_form=DeleteAccountForm(),
     )
 
 
@@ -97,3 +98,34 @@ def telegram_unlink():
     db.session.commit()
     flash("Telegram desvinculado.", "success")
     return redirect(url_for("account.account"))
+
+
+@bp.get("/cuenta/exportar")
+@login_required
+def export_data():
+    """Todo lo que guardamos del usuario, en JSON descargable (RGPD: portabilidad)."""
+    u = current_user
+    resp = jsonify(
+        email=u.email, created_at=u.created_at.isoformat(), telegram_linked=u.telegram_chat_id is not None,
+        favorites=[f.district.slug for f in u.favorites],
+        alerts=[{"district": a.district.slug, "kind": a.kind, "pollen_type": a.pollen_type, "min_level": a.min_level} for a in u.alerts],
+    )
+    resp.headers["Content-Disposition"] = "attachment; filename=respira-mis-datos.json"
+    return resp
+
+
+@bp.post("/cuenta/borrar")
+@login_required
+@limiter.limit("10 per 15 minutes", deduct_when=lambda resp: resp.status_code != 302)
+def delete_account():
+    form = DeleteAccountForm()
+    if not (form.validate_on_submit() and current_user.check_password(form.password.data)):
+        flash("Contraseña incorrecta: no se ha borrado nada.", "error")
+        return redirect(url_for("account.account"))
+    user = db.session.get(User, current_user.id)
+    TelegramLinkCode.query.filter_by(user_id=user.id).delete()  # SQLite no aplica el ON DELETE CASCADE
+    db.session.delete(user)  # favoritos y avisos caen en cascada
+    db.session.commit()
+    logout_user()
+    flash("Tu cuenta y tus datos se han borrado.", "success")
+    return redirect(url_for("main.index"))

@@ -190,3 +190,34 @@ def test_login_is_rate_limited():
         assert client.post("/entrar", data={"email": DEMO_EMAIL, "password": "mal"}).status_code == 429
         db.session.remove()
         db.drop_all()
+
+
+def test_export_and_delete_account(client, app):
+    login(client)
+    data = client.get("/cuenta/exportar").json
+    assert data["email"] == DEMO_EMAIL and len(data["favorites"]) == 2 and data["alerts"]
+    assert "attachment" in client.get("/cuenta/exportar").headers["Content-Disposition"]
+    bad = client.post("/cuenta/borrar", data={"password": "mal"}, follow_redirects=True)
+    assert "no se ha borrado nada" in bad.get_data(as_text=True) and User.query.filter_by(email=DEMO_EMAIL).first()
+    r = client.post("/cuenta/borrar", data={"password": DEMO_PASSWORD})
+    assert r.status_code == 302
+    assert User.query.filter_by(email=DEMO_EMAIL).first() is None and Alert.query.count() == 0
+    assert client.get("/cuenta").status_code == 302  # ya no hay sesión
+
+
+def test_password_reset_token_is_single_use_and_expires(client, app):
+    from app.services import password_reset
+    user = User.query.filter_by(email=DEMO_EMAIL).one()
+    secret = app.config["SECRET_KEY"]
+    token = password_reset.make_token(user, secret)
+    assert "Nueva contraseña" in client.get(f"/clave/{token}").get_data(as_text=True)
+    r = client.post(f"/clave/{token}", data={"password": "otra-clave-9", "confirm": "otra-clave-9"})
+    assert r.status_code == 302 and user.check_password("otra-clave-9")
+    assert client.get(f"/clave/{token}").status_code == 302  # la contraseña cambió: el enlace ya no vale
+    assert password_reset.user_for_token("basura", secret) is None
+    assert password_reset.user_for_token(password_reset.make_token(user, secret), "otro-secreto") is None
+    assert "Mi cuenta" in login(client, password="otra-clave-9").get_data(as_text=True)
+
+
+def test_map_says_when_districts_barely_differ(client, primed):
+    assert client.get("/api/map").json["similar"] is True  # la API simulada da lo mismo a todos

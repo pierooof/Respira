@@ -59,3 +59,40 @@ def test_simulate_alert_sends_once_without_persisting(app, monkeypatch):
     assert chat == 42 and "SIMULACIÓN" in text and "gramíneas" in text and "muy alto" in text
     assert Alert.query.count() == before  # nada persistido
     assert all(a.last_notified_for is None for a in Alert.query.all())
+
+
+def test_blocked_chat_is_unlinked_and_others_still_sent(app):
+    _setup()
+    user = User.query.filter_by(email=DEMO_EMAIL).one()
+    db.session.add(Alert(user_id=user.id, district=Alert.query.first().district, kind="pollen", pollen_type="olive", min_level=0))
+    db.session.commit()
+    calls = []
+
+    def send(chat, text):
+        calls.append(chat)
+        raise alerts.Blocked(chat)
+
+    fc = _forecast("ciutat-vella", 80.0)
+    fc["ciutat-vella"]["olive"] = [50.0] * 48
+    assert alerts.run_alerts(fc, send, "u", NOW) == 0
+    assert calls == [42]  # no se insiste con las demás alertas del mismo chat
+    assert user.telegram_chat_id is None
+
+
+class _Resp:
+    def __init__(self, status, body=None):
+        self.status_code, self._body = status, body or {}
+
+    def json(self):
+        return self._body
+
+
+def test_send_telegram_handles_429_and_403(monkeypatch):
+    waits, answers = [], [_Resp(429, {"parameters": {"retry_after": 3}}), _Resp(200)]
+    monkeypatch.setattr(alerts.time, "sleep", waits.append)
+    monkeypatch.setattr(alerts.httpx, "post", lambda *a, **kw: answers.pop(0))
+    assert alerts.send_telegram("t", 1, "x") is True and waits == [3]
+    monkeypatch.setattr(alerts.httpx, "post", lambda *a, **kw: _Resp(403))
+    import pytest
+    with pytest.raises(alerts.Blocked):
+        alerts.send_telegram("t", 1, "x")

@@ -49,4 +49,16 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn primary" type="submit">Generar código</button></form>
   {% endif %}
 </section>
+
+<section class="panel">
+  <h2>Tus datos</h2>
+  <p class="muted">Guardamos tu correo, tus favoritos, tus avisos y, si lo vinculas, tu chat de Telegram.</p>
+  <p><a class="btn" href="{{ url_for('account.export_data') }}">Descargar mis datos (JSON)</a></p>
+  <form method="post" action="{{ url_for('account.delete_account') }}" class="alert-form">
+    {{ delete_form.hidden_tag() }}
+    <label>Borrar mi cuenta: escribe tu contraseña {{ delete_form.password(autocomplete="current-password", required=True) }}</label>
+    <button class="btn" type="submit">Borrar cuenta y datos</button>
+  </form>
+  <p class="small muted">No se puede deshacer.</p>
+</section>
 {% endblock %}

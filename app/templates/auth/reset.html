@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Nueva contraseña · Respira{% endblock %}
+{% block content %}
+<div class="auth-card">
+  <h1 style="font-size:2rem">Nueva contraseña</h1>
+  <form method="post" novalidate>
+    {{ form.hidden_tag() }}
+    <label>{{ form.password.label.text }} {{ form.password(autocomplete="new-password", required=True) }}</label>
+    {% for e in form.password.errors %}<span class="field-error">{{ e }}</span>{% endfor %}
+    <label>{{ form.confirm.label.text }} {{ form.confirm(autocomplete="new-password", required=True) }}</label>
+    {% for e in form.confirm.errors %}<span class="field-error">{{ e }}</span>{% endfor %}
+    <button class="btn primary" type="submit">Cambiar contraseña</button>
+  </form>
+</div>
+{% endblock %}

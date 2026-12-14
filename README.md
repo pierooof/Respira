@@ -29,6 +29,7 @@ Python 3.12 · Flask · SQLAlchemy (PyMySQL) · MySQL 8 (utf8mb4) · Flask-Migra
 - **Caché** de la API en base de datos y respeto de sus límites: una única petición por hora para los 19 distritos (el plan gratuito permite 600/min y 5000/h) y reintento espaciado si falla.
 - **Worker** (planificador) en un proceso separado de la web. **La web nunca llama a Open-Meteo**: lee la caché que deja el worker (si lleva >3 h sin actualizarse, muestra un aviso).
 - **Límites de intentos**: 10 fallos de login / 15 min y 10 registros / hora por IP; 5 códigos erróneos / 15 min por chat en el bot. Los contadores son en memoria de cada proceso (con 2 workers de gunicorn el límite real es ≈2×).
+- **Cuenta**: descargar tus datos (JSON) y borrar la cuenta desde *Mi cuenta*. **Recuperar contraseña sin correo**: quien vinculó Telegram envía `/clave` al bot y recibe un enlace de un solo uso (15 min); quien no lo vinculó no puede recuperarla (no hay envío de correos).
 - **CI** (GitHub Actions): `ruff`, `pytest` (SQLite y MySQL 8), `flask db upgrade` + `flask db check` y `pip-audit` informativo. Para probar contra MySQL en local: `TEST_DATABASE_URL=mysql+pymysql://respira:respira@127.0.0.1:3306/respira_test?charset=utf8mb4 pytest`.
 
 > Datos: [Open-Meteo Air Quality](https://open-meteo.com/en/docs/air-quality-api) (CAMS/Copernicus, licencia CC BY 4.0, uso no comercial). Resolución ≈ 11 km: los valores entre barrios cercanos son muy parecidos. El polen solo se publica en temporada; fuera de ella la fuente devuelve valores casi nulos. Los umbrales de polen son orientativos (`app/services/levels.py`).
@@ -109,7 +110,7 @@ Las migraciones se aplican en el arranque del servicio `web`; el worker espera a
 
 1. En Telegram habla con **@BotFather** → `/newbot` y copia el token a `TELEGRAM_TOKEN`; el usuario del bot a `TELEGRAM_BOT_USERNAME`.
 2. El worker usa _long polling_: no hace falta webhook ni abrir puertos. **Ejecuta una sola instancia del worker.**
-3. Flujo del usuario: web → *Mi cuenta* → *Generar código* → enviar `/vincular CÓDIGO` al bot. Comandos: `/start`, `/vincular`, `/estado`, `/desvincular`. El worker envía a las 19:00 (hora de Madrid) los avisos cuya condición se cumple **para el día siguiente**, una vez por aviso y día. Para una prueba puntual de entrega (consola del worker en Railway): `flask --app wsgi simulate-alert` envía un aviso de polen simulado «para mañana» al primer usuario vinculado, sin guardar nada.
+3. Flujo del usuario: web → *Mi cuenta* → *Generar código* → enviar `/vincular CÓDIGO` al bot. Comandos: `/start`, `/vincular`, `/estado`, `/desvincular`, `/clave`. El worker envía a las 19:00 (hora de Madrid) los avisos cuya condición se cumple **para el día siguiente**, una vez por aviso y día; si Telegram falla reintenta a las 19:15 y 19:30, espera lo que pida un 429 y desvincula al usuario que bloquea el bot (403). Para una prueba puntual de entrega (consola del worker en Railway): `flask --app wsgi simulate-alert` envía un aviso de polen simulado «para mañana» al primer usuario vinculado, sin guardar nada.
 
 ## Conectar un subdominio de Cloudflare a Railway
 

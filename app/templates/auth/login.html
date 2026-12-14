@@ -9,6 +9,7 @@
     <label>{{ form.password.label.text }} {{ form.password(autocomplete="current-password", required=True) }}</label>
     <button class="btn primary" type="submit">Entrar</button>
   </form>
+  {% if config.TELEGRAM_BOT_USERNAME %}<p class="small muted">¿Olvidaste la contraseña? Si vinculaste Telegram, envía <code>/clave</code> al bot y te dará un enlace para cambiarla.</p>{% endif %}
   <p class="small muted">¿Sin cuenta? <a href="{{ url_for('auth.register') }}">Regístrate</a>.{% if config.DEMO_ENABLED %} Cuenta de prueba: <code>demo@respira.app</code> / <code>demo1234</code>{% endif %}</p>
 </div>
 {% endblock %}

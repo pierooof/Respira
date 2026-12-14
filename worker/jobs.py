@@ -87,5 +87,8 @@ def simulate_alert(app, email: str | None = None) -> str:
         if level is None or level < alert.min_level:
             return "La simulación no alcanza el umbral (error de lógica)."
         text = "🧪 SIMULACIÓN (solo una vez)\n" + alerts.message_for(alert, level, tomorrow, app.config["APP_URL"])
-        ok = alerts.send_telegram(token, user.telegram_chat_id, text)
+        try:
+            ok = alerts.send_telegram(token, user.telegram_chat_id, text)
+        except alerts.Blocked:
+            ok = False
         return f"Aviso simulado {'enviado' if ok else 'NO enviado'} a {user.email} ({district.name})."

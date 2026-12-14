@@ -60,3 +60,14 @@ def test_bot_blocks_code_guessing(app):
         assert "no válido" in _call(application, "vincular", 9, ["MALCODIG"])[0]
     assert "Demasiados intentos" in _call(application, "vincular", 9, ["MALCODIG"])[0]
     telegram_link._fails.clear()
+
+
+def test_bot_clave_gives_reset_link_only_when_linked(app):
+    app.config["TELEGRAM_TOKEN"] = "123456:TEST"
+    application = worker_bot.build(app)
+    user = User.query.filter_by(email=DEMO_EMAIL).one()
+    assert "vinculada" in _call(application, "clave", 6)[0]
+    user.telegram_chat_id = 6
+    db.session.commit()
+    reply = _call(application, "clave", 6)[0]
+    assert "/clave/" in reply and app.config["APP_URL"] in reply

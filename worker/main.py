@@ -28,8 +28,8 @@ def main():
     sched = BackgroundScheduler(timezone="Europe/Madrid")
     sched.add_job(jobs.refresh, "interval", minutes=refresh_minutes, args=[app], id="refresh",
                   coalesce=True, max_instances=1, misfire_grace_time=300)
-    # Aviso diario con la previsión de mañana
-    sched.add_job(jobs.send_alerts, "cron", hour=alert_hour, minute=0, args=[app], id="alerts",
+    # Aviso diario con la previsión de mañana; 2 reintentos (cada aviso se envía una sola vez por día objetivo)
+    sched.add_job(jobs.send_alerts, "cron", hour=alert_hour, minute="0,15,30", args=[app], id="alerts",
                   coalesce=True, max_instances=1, misfire_grace_time=1800)
     sched.start()
 
@@ -42,7 +42,7 @@ def main():
             log.error("La base de datos no tiene distritos: ¿se ejecutaron migraciones y seed en el servicio web?")
 
     threading.Thread(target=bootstrap, daemon=True).start()
-    log.info("Planificador activo: refresco cada %s min, avisos a las %s:00", refresh_minutes, alert_hour)
+    log.info("Planificador activo: refresco cada %s min, avisos a las %s:00 (reintentos :15 y :30)", refresh_minutes, alert_hour)
 
     if app.config["TELEGRAM_TOKEN"]:
         bot.build(app).run_polling(drop_pending_updates=True)

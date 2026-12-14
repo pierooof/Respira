@@ -90,7 +90,10 @@ def api_map():
             "eaqi": cur["eaqi"] if cur else None, "label": info["label"], "color": info["color"],
             "dominant": levels.POLLUTANT_NAMES.get(cur["dominant"]) if cur else None,
         })
-    return cacheable(jsonify(districts=out, available=forecast is not None,
+    eaqis = [d["eaqi"] for d in out if d["eaqi"] is not None]
+    # La fuente tiene ≈11 km de resolución: si apenas hay diferencia entre barrios, la interfaz lo dice.
+    similar = len(eaqis) > 1 and max(eaqis) - min(eaqis) <= 5
+    return cacheable(jsonify(districts=out, available=forecast is not None, similar=similar,
                              age_minutes=openmeteo.cache_age_minutes()), 300)
 
 
