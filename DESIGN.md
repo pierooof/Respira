@@ -16,14 +16,14 @@ Es una utilidad, no un portfolio: sin loader ni WebGL; el esfuerzo va a tipo, co
 - **Color ligado al dato:** una variable `--air` en `<html>` (color del nivel EAQI actual). Fondo = `color-mix(--air 13%, blanco)`; la tinta es siempre la misma (texto nunca en `--air`: el amarillo no pasa contraste). Rellenos con texto: `--on` por nivel (tinta o blanco, contraste ≥ 4,5).
 - **Modo oscuro:** la misma fórmula sobre `#061418`.
 - **Tipo:** Bricolage Grotesque variable (opsz, wdth, wght), autoalojada. Cifras en 700-800, estrechas y con tracking negativo; texto en 400.
-- **Forma:** un solo radio (14 px) y el hexágono del cartograma.
+- **Forma:** un solo radio (14 px) y las formas reales de los distritos.
 - **Movimiento:** `--ease: cubic-bezier(.22,.8,.24,1)`; respiración = `transform: scale` en bucle por CSS, desfasada por barrio (onda a través del mapa); transición entre páginas con View Transitions (círculo desde el clic). Con `prefers-reduced-motion`: nada se mueve.
 - **Silueta de Valencia en SVG** (límites oficiales del Ajuntament, CC BY 4.0) en lugar de Leaflet: sin teselas ni CDN, táctil y accesible (cada distrito es un enlace). `scripts/build_district_map.py` simplifica y proyecta el GeoJSON a `app/data/valencia_districts.json`. El municipio completo mide 1:2,4 (Albufera y pedanías), así que se recorta al casco urbano y una máscara difumina los bordes. La fuente tiene ≈11 km de resolución: varios distritos comparten valor, y el mapa lo muestra tal cual.
 - **Mapa vivo:** los distritos «inhalan» al entrar (escala + opacidad escalonadas), el mapa respira con el ritmo del nivel y una onda de opacidad recorre los distritos. Al apuntar o enfocar un distrito, un contorno de tinta lo resalta (un `<path>` aparte, para no reordenar el DOM) y el rótulo dice su nombre y valor.
 - **Sin JS para lo esencial:** mapa, cifras y animaciones son HTML + CSS. `app.js` solo guarda el origen del clic y rotula/resalta el distrito.
 
 ## Decisiones de QA
-- **Reposo:** inicio, fichas y 404 respiran (cifra, halo y hexágonos). Acceso y registro (formularios) se quedan quietos a propósito: el movimiento en un formulario distrae.
+- **Reposo:** inicio, fichas y 404 respiran (cifra, halo y mapa). Acceso y registro (formularios) se quedan quietos a propósito: el movimiento en un formulario distrae.
 - **Foco en el mapa:** el contorno de tinta sobre el distrito (más legible que el rectángulo del navegador, que cubriría medio mapa en Pobles del Sud); la herramienta de QA lo marca como «sin foco visible» porque busca `outline`.
 - **Hover de botones:** el relleno de tinta que se infla desde el centro (`.btn::before`) es el tratamiento; la herramienta de QA lo clasifica como «solo color» porque anima un pseudoelemento.
 - **Enlace de salto:** es el primer foco de cada página («Saltar al contenido»); la herramienta de QA busca «skip» o `#main` en el texto, por eso lo marca como falso negativo.
