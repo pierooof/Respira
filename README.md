@@ -111,6 +111,10 @@ Son **tres servicios** en un mismo proyecto: MySQL, `web` y `worker` (ambos desd
 
 Las migraciones se aplican en el arranque del servicio `web`; el worker espera a que existan los distritos. Comando manual si lo necesitas: `flask --app wsgi db upgrade`.
 
+### Modo serverless (más barato)
+
+En lugar del `worker` permanente: la web y MySQL con *Serverless* activado, `TELEGRAM_TOKEN` también en la web, y el servicio `worker` con *Start Command* `python -m worker.cron` y *Cron Schedule* `0 * * * *`. El cron registra el webhook del bot, refresca los datos y, desde las 19:00, envía los avisos.
+
 ### Bot de Telegram
 
 1. En Telegram habla con **@BotFather** → `/newbot` y copia el token a `TELEGRAM_TOKEN`; el usuario del bot a `TELEGRAM_BOT_USERNAME`.

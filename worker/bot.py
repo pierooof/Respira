@@ -24,7 +24,7 @@ def build(app) -> Application:
             user = User.query.filter_by(telegram_chat_id=chat_id).first()
             if not user:
                 return None
-            forecast = openmeteo.get_forecast(app.config["CACHE_TTL_SECONDS"]) or {}
+            forecast = openmeteo.get_forecast(app.config["CACHE_TTL_SECONDS"], fetch=False) or {}
             lines = []
             for f in user.favorites:
                 hourly = forecast.get(f.district.slug)
