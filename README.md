@@ -6,7 +6,7 @@
 
 ## Capturas
 
-_Diseño actual, con datos de muestra (la fuente real no está disponible desde el entorno de desarrollo): sustitúyelas por capturas de producción tras desplegar._
+_Capturas de producción (<https://respira.pierooof.dev>, 14/12/2026). La fuente solo tenía datos hasta las 00:00, por eso la web indica «Último dato disponible»; con ≈11 km de resolución la mayoría de barrios comparten valor._
 
 | Mapa por distrito | Ficha de barrio |
 |---|---|
@@ -23,7 +23,7 @@ Python 3.12 · Flask · SQLAlchemy (PyMySQL) · MySQL 8 (utf8mb4) · Flask-Migra
 ## Funcionalidades
 
 - Seed con los **19 distritos** de Valencia y sus coordenadas.
-- **Cartograma hexagonal** de los 19 distritos (HTML + CSS, sin librerías de mapas), coloreado por el EAQI actual. La página entera «respira»: el color de fondo y el ritmo de la animación dependen del nivel del aire (ver `DESIGN.md`).
+- **Mapa de Valencia** con la silueta real de los 19 distritos (SVG con los límites oficiales del Ajuntament, sin librerías de mapas), coloreado por el EAQI actual. La página entera «respira»: el color de fondo y el ritmo de la animación dependen del nivel del aire (ver `DESIGN.md`).
 - **Ficha de barrio**: valores actuales, contaminante dominante (PM10, PM2.5, NO₂, O₃), polen por tipo (gramíneas, olivo, abedul, aliso, artemisa, ambrosía) con etiquetas _bajo / moderado / alto / muy alto_ y previsión de los próximos días.
 - **Recomendaciones** sencillas según el nivel (p. ej. evitar el deporte al aire libre).
 - **Histórico diario** guardado por un worker y gráficos de evolución por barrio. En el primer arranque el worker rellena los últimos 30 días con datos reales de Open-Meteo.
@@ -34,6 +34,8 @@ Python 3.12 · Flask · SQLAlchemy (PyMySQL) · MySQL 8 (utf8mb4) · Flask-Migra
 - **Cuenta**: descargar tus datos (JSON) y borrar la cuenta desde *Mi cuenta*. **Recuperar contraseña sin correo**: quien vinculó Telegram envía `/clave` al bot y recibe un enlace de un solo uso (15 min); quien no lo vinculó no puede recuperarla (no hay envío de correos).
 - **CI** (GitHub Actions): `ruff`, `pytest` (SQLite y MySQL 8), `flask db upgrade` + `flask db check` y `pip-audit` informativo. Para probar contra MySQL en local: `TEST_DATABASE_URL=mysql+pymysql://respira:respira@127.0.0.1:3306/respira_test?charset=utf8mb4 pytest`.
 
+> Límites de distritos: [Ajuntament de València](https://opendata.vlci.valencia.es/dataset/districtes-distritos), CC BY 4.0.
+>
 > Datos: [Open-Meteo Air Quality](https://open-meteo.com/en/docs/air-quality-api) (CAMS/Copernicus, licencia CC BY 4.0, uso no comercial). Resolución ≈ 11 km: los valores entre barrios cercanos son muy parecidos. El polen solo se publica en temporada; fuera de ella la fuente devuelve valores casi nulos. Los umbrales de polen son orientativos (`app/services/levels.py`).
 
 ## Estructura
@@ -41,6 +43,7 @@ Python 3.12 · Flask · SQLAlchemy (PyMySQL) · MySQL 8 (utf8mb4) · Flask-Migra
 ```
 app/            Flask: config, modelos, blueprints, servicios (Open-Meteo, niveles, consejos, avisos), plantillas y estáticos
 worker/         Planificador APScheduler + bot de Telegram (python -m worker.main)
+scripts/        build_district_map.py: genera las siluetas SVG de los distritos a partir del GeoJSON del Ajuntament
 migrations/     Migraciones Alembic (Flask-Migrate)
 tests/          pytest (SQLite en memoria, sin red)
 ```
@@ -107,6 +110,10 @@ Son **tres servicios** en un mismo proyecto: MySQL, `web` y `worker` (ambos desd
 8. Comprueba: `https://<dominio>/health` devuelve `{"status":"ok"}` y en los logs del worker aparece `refresh: caché actualizada`.
 
 Las migraciones se aplican en el arranque del servicio `web`; el worker espera a que existan los distritos. Comando manual si lo necesitas: `flask --app wsgi db upgrade`.
+
+### Modo serverless (más barato)
+
+En lugar del `worker` permanente: la web y MySQL con *Serverless* activado, `TELEGRAM_TOKEN` también en la web, y el servicio `worker` con *Start Command* `python -m worker.cron` y *Cron Schedule* `0 * * * *`. El cron registra el webhook del bot, refresca los datos y, desde las 19:00, envía los avisos.
 
 ### Bot de Telegram
 

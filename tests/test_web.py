@@ -24,7 +24,7 @@ def fake_api(monkeypatch):
         if k != "time" and len(base[k]) != n:
             base[k] = (base[k] * 3)[:n]
     monkeypatch.setattr(openmeteo, "fetch_remote", lambda districts, client=None, **kw: {d.slug: base for d in districts})
-    monkeypatch.setattr(openmeteo, "_last_attempt", 0.0)
+    monkeypatch.setattr(openmeteo, "_last_attempt", None)
 
 
 @pytest.fixture
@@ -231,10 +231,10 @@ def test_robots_sitemap_and_404(client):
     assert page.status_code == 404 and "404" in page.get_data(as_text=True)
 
 
-def test_home_is_a_hex_map_with_a_link_per_district_and_strict_csp(client, primed):
+def test_home_is_a_district_map_with_a_link_per_district_and_strict_csp(client, primed):
     r = client.get("/")
     html = r.get_data(as_text=True)
-    assert html.count('class="hex"') == 19 and 'href="/barrio/ciutat-vella"' in html
+    assert html.count('class="dist"') == 19 and html.count("<path d=") == 19 and html.count("<text ") == 19 and 'href="/barrio/ciutat-vella"' in html
     assert 'property="og:image"' in html and client.get("/static/og.png").mimetype == "image/png"
     assert "--air:" in html and 'rel="canonical"' in html and "Saltar al contenido" in html
     csp = r.headers["Content-Security-Policy"]
@@ -245,3 +245,30 @@ def test_district_page_hides_zero_pollen_and_labels_levels(client, primed):
     page = client.get("/barrio/ciutat-vella").get_data(as_text=True)
     assert "Calidad del aire: moderada" in page and "Contaminantes" in page
     assert page.count('class="chip"') >= 4  # un nivel por contaminante
+
+
+def test_first_fetch_is_not_throttled_on_a_freshly_booted_host(app, monkeypatch):
+    monkeypatch.setattr(openmeteo.time, "monotonic", lambda: 5.0)  # 5 s de uptime, como un contenedor recién creado
+    assert openmeteo.get_forecast(3600, force=True) is not None
+
+
+def test_pages_say_when_they_show_the_last_available_hour(client, app, monkeypatch):
+    from app.models import ApiCache
+    from app.services import air
+    h = make_hourly(eaqi=[41.0] * 24 + [None] * 24)  # 2026-10-18: solo el primer día tiene dato
+    db.session.merge(ApiCache(key=openmeteo.CACHE_KEY, fetched_at=utcnow(), payload={d.slug: h for d in District.query.all()}))
+    db.session.commit()
+    monkeypatch.setattr(air, "now_index", lambda hourly, now=None: 30)  # «ahora» cae en una hora sin dato
+    for url in ("/", "/barrio/ciutat-vella"):
+        page = client.get(url).get_data(as_text=True)
+        assert "Último dato disponible: 23:00 del 18/10" in page
+
+
+def test_district_shapes_cover_every_seeded_district():
+    from app.seed import DISTRICTS
+    from app.services import districtmap
+    data = districtmap.load()
+    assert set(data["districts"]) == {s for s, *_ in DISTRICTS}
+    x, y, w, h = data["viewBox"]
+    assert all(v["d"].startswith("M") and v["d"].endswith("Z") for v in data["districts"].values())
+    assert all(x <= v["x"] <= x + w and y <= v["y"] <= y + h for v in data["districts"].values())  # el rótulo cae dentro del encuadre

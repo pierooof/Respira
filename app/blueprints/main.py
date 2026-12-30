@@ -5,7 +5,7 @@ from flask import Blueprint, Response, current_app, g, jsonify, render_template,
 from flask_login import current_user
 
 from ..models import POLLEN_KINDS, Alert, District, Favorite, Reading
-from ..services import advice, air, hexmap, levels, openmeteo
+from ..services import advice, air, districtmap, levels, openmeteo
 
 bp = Blueprint("main", __name__)
 
@@ -32,6 +32,12 @@ def page_air():
 def data_freshness():
     age = openmeteo.cache_age_minutes()
     return {"stale_minutes": age if age is not None and age >= STALE_MINUTES else None}
+
+
+@bp.app_template_filter("as_of")
+def as_of_label(stamp: str) -> str:
+    """'2026-12-14T00:00' → '00:00 del 14/12'."""
+    return f"{stamp[-5:]} del {stamp[8:10]}/{stamp[5:7]}"
 
 
 def cacheable(resp, seconds: int):
@@ -91,16 +97,16 @@ def district_items(order_by):
 @bp.get("/")
 def index():
     items, available = district_items(District.id)
-    pos = hexmap.layout([(it["d"].slug, it["d"].lat, it["d"].lon) for it in items])
+    shapes = districtmap.load()
     for i, it in enumerate(items):
-        it["x"], it["y"] = pos[it["d"].slug]
-        it["i"] = i
+        it["shape"], it["i"] = shapes["districts"][it["d"].slug], i
+    items_by_size = sorted(items, key=lambda it: -it["shape"]["area"])  # los grandes primero: los pequeños se dibujan encima
     known = [it["eaqi"] for it in items if it["eaqi"] is not None]
     city = round(sum(known) / len(known)) if known else None
     g.air = aqi_info(city)
     ranking = sorted(items, key=lambda it: -1 if it["eaqi"] is None else it["eaqi"], reverse=True)
-    return render_template("index.html", tiles=items, ranking=ranking, city=city, available=available,
-                           n_rows=max((it["y"] for it in items), default=0) + 1, cols=hexmap.COLS,
+    as_of = next((it["cur"]["as_of"] for it in items if it["cur"] and it["cur"].get("as_of")), None)
+    return render_template("index.html", as_of=as_of, shapes=items_by_size, view_box=shapes["viewBox"], ranking=ranking, city=city, available=available,
                            advice=advice.advice(g.air["idx"], None), scale_colors=levels.AQI_COLORS)
 
 
